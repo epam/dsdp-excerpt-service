@@ -1,0 +1,47 @@
+version: '3.1'
+services:
+  excerpt:
+    image: postgres:17.7
+    environment:
+      POSTGRES_DB: excerpt
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+      - ./docker-local/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - common_network
+  kafka:
+    image: lensesio/fast-data-dev:3.3
+    container_name: kafka
+    ports:
+      - "3030:3030"
+      - "8081:8081"
+      - "9092:9092"
+    networks:
+      - common_network
+
+  excerpt-service-api:
+    build: .
+    platform: linux/x86_64
+    container_name: excerpt-service-api
+    user: root
+    ports:
+      - "7001:7001"
+      - "5005:5005"
+    environment:
+      JAVA_OPTS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 -Dspring.profiles.active=local"
+    depends_on:
+      - excerpt
+      - kafka
+    networks:
+      - common_network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  common_network:

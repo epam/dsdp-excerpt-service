@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "excerpt-service-api.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "excerpt-service-api.labels" . | nindent 4 }}
+data:
+  config.yaml: |-
+    {{- if eq .Values.s3.transportProtocol "https" }}
+    spring:
+      ssl:
+        bundle:
+          pem:
+            aws-ceph:
+              truststore:
+                certificate: ${AWS_CA_BUNDLE:}
+    {{- end }}
+
+    server: {{- toYaml .Values.config.server | nindent 6 }}
+
+    platform:
+      logging:
+        aspect:
+          enabled: {{ .Values.config.logging.aspect.enabled }}
+
+    {{- if eq .Values.global.deploymentMode "development" }}
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: '*'
+      tracing:
+        sampling:
+          probability: 1.0
+      {{- else }}
+    management:
+      endpoints:
+        web:
+          exposure:
+            include: 'health, prometheus'
+      tracing:
+        sampling:
+          probability: {{ .Values.config.tracing.samplingProbability }}
+    {{- end }}
+      otlp:
+        tracing:
+          endpoint: {{ .Values.otelExporter.endpoint }}
+
+    data-platform:
+      datasource:
+        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "excerpt-service-api.name" . }}${DB_URL_PROPERTIES}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+        connection-timeout: {{ .Values.config.datasource.connectionTimeout }}
+        hikari:
+          maximum-pool-size: {{ .Values.config.datasource.maxPoolSize }}
+      kafka:
+        enabled: true
+        bootstrap: ${KAFKA_BOOTSTRAP_SERVERS}
+        topic-properties:
+          creation:
+            num-partitions: {{ .Values.kafka.numPartitions }}
+            replication-factor: {{ .Values.kafka.replicationFactor }}
+        ssl:
+          enabled: {{ .Values.kafka.ssl.enabled }}
+          keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
+          keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
+          truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}
+          keystore-type: {{ .Values.kafka.ssl.certType }}
+          truststore-type: {{ .Values.kafka.ssl.certType }}
+        topics:
+          pdf: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt
+          docx: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt-docx
+          csv: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt-csv
+
+
+    excerpt-signature-ceph:
+      http-endpoint: ${S3_HOST}
+    excerpt-templates-ceph:
+      http-endpoint: ${S3_HOST}
+    file-excerpt-ceph:
+      http-endpoint: ${S3_HOST}
+    s3:
+      config:
+        client:
+          protocol: ${S3_TRANSPORT_PROTOCOL}
+        options:
+          pathStyleAccess: true
+      excerptTemplatesBucket:
+        httpEndpoint: ${S3_HOST}
+        name: ${EXCERPT_TEMPLATES_CEPH_BUCKET_NAME}
+        access-key: ${EXCERPT_TEMPLATES_CEPH_ACCESS_KEY}
+        secret-key: ${EXCERPT_TEMPLATES_CEPH_SECRET_KEY}
+      fileExcerptBucket:
+        httpEndpoint: ${S3_HOST}
+        name: ${FILE_EXCERPT_CEPH_BUCKET_NAME}
+        access-key: ${FILE_EXCERPT_CEPH_ACCESS_KEY}
+        secret-key: ${FILE_EXCERPT_CEPH_SECRET_KEY}
+
+
+    digital-document-service:
+      url: {{ .Values.config.digitalDocumentService.url }}
+
+    dso:
+      url: {{ .Values.config.dso.url }}
+
+    audit:
+      kafka:
+        bootstrap: {{ .Values.kafka.bootstrapServers }}
+        topic: {{ .Values.clusterName }}-{{ .Release.Namespace }}-audit-events
+        schema-registry:
+          url: {{ .Values.config.audit.kafka.schemaRegistryUrl }}
+          ssl:
+            enabled: {{ .Values.kafka.ssl.enabled }}
+            keystore-certificate: ${SCHEMA_REGISTRY_KEYSTORE_CERTIFICATE}
+            keystore-key: ${SCHEMA_REGISTRY_KEYSTORE_KEY}
+            truststore-certificate: ${SCHEMA_REGISTRY_CLUSTER_TRUSTSTORE}
+        ssl:
+          enabled: {{ .Values.kafka.ssl.enabled }}
+          keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
+          keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
+          truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}
+          keystore-type: {{ .Values.kafka.ssl.certType }}
+          truststore-type: {{ .Values.kafka.ssl.certType }}
+
+    storage:
+      application-context:
+        type: {{ .Values.config.storage.applicationContext.type }}
+      externalContext:
+        service:
+          base-url: {{ .Values.config.storage.externalContext.service.baseUrl }}
+
+    locale:
+      language: {{ .Values.global.language | default "en" }}
+
+    camunda:
+      bpm:
+        client:
+          base-url: {{ .Values.config.camunda.url }}
+          async-response-timeout: {{ .Values.config.camunda.asyncResponseTimeout }}
+          lock-duration: {{ .Values.config.camunda.lockDuration }}
+          max-tasks: {{ .Values.config.camunda.maxTasks }}
+          worker-id: {{ .Values.config.camunda.workerId }}
+          date-format: {{ .Values.config.camunda.dateFormat | quote }}
+          disable-backoff-strategy: {{ .Values.config.camunda.disableBackoffStrategy }}
+          disable-auto-fetching:  {{ .Values.config.camunda.disableAutoFetching }}
+
+    keycloak:
+      url: {{ .Values.keycloak.url }}
+      system-user:
+        realm: {{ template "keycloak.externalTaskUserTargetRealm" . }}
+        client-id: {{ .Values.keycloak.externalTaskUser.clientId }}
+        client-secret: ${KEYCLOAK_SYSTEM_USER_CLIENT_SECRET}
+
+    concurrency-config:
+      core-pool-size: 5
+      max-pool-size: 10
+      queue-capacity: 25
+      thread-name-prefix: "task-exec-"
+      allow-core-thread-timeout: false
+      keep-alive-seconds: 60

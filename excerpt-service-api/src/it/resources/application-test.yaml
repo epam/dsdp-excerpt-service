@@ -1,0 +1,78 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  autoconfigure:
+    exclude: com.epam.digital.data.platform.starter.database.DatabaseAutoConfiguration
+  cache:
+    type: caffeine
+    cache-names: classForNameCache
+    caffeine:
+      spec: maximumSize=2000,expireAfterWrite=60m,recordStats
+    
+data-platform:
+  kafka:
+    bootstrap: localhost:9092
+    topic-properties:
+      creation:
+        num-partitions: 1
+        replication-factor: 1
+    ssl:
+      enabled: false
+audit:
+  kafka:
+    bootstrap: localhost:9092
+    topic: audit-events
+    schema-registry-url: http://localhost:8081
+    ssl:
+      enabled: false
+
+request-signature-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+file-excerpt-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+excerpt-signature-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+excerpt-templates-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+
+dso:
+  url: http://digital-signature-ops:8080
+
+digital-document-service:
+  url: http://digital-document-service:8080
+
+keycloak:
+  url: http://keycloak:8080
+  system-user:
+    realm: admin
+    client-id: client-id
+    client-secret: secret
+
+camunda:
+  bpm:
+    client:
+      base-url: https://localhost:10201/api
+      disable-auto-fetching: true
+
+storage:
+  application-context:
+    type: external
+  externalContext:
+    service:
+      base-url: http://localhost:8081/v1alpha/applications
+
+locale:
+  language: en
