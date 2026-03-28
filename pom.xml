@@ -58,7 +58,7 @@
     <spring.cloud.version>2025.0.0</spring.cloud.version>
     <springdoc.openapi.ui.version>2.8.15</springdoc.openapi.ui.version>
     <openhtmltopdf.version>1.0.10</openhtmltopdf.version>
-    <apache.poi.version>4.1.2</apache.poi.version>
+    <apache.poi.version>5.4.0</apache.poi.version>
     <embedded.database.zonky.version>2.7.1</embedded.database.zonky.version>
     <embedded.postgres.zonky.version>2.2.0</embedded.postgres.zonky.version>
     <embedded-postgres-binaries.version>17.7.0</embedded-postgres-binaries.version>
