@@ -1,0 +1,73 @@
+data-platform:
+  datasource:
+    url: jdbc:postgresql://excerpt:5432/excerpt
+    username: postgres
+    password: postgres
+  kafka:
+    bootstrap: kafka:9092
+    topic-properties:
+      creation:
+        num-partitions: 1
+        replication-factor: 1
+    ssl:
+      enabled: false
+
+
+server:
+  port: 7001
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+request-signature-ceph:
+  http-endpoint: https://s3-openshift-storage.apps.cicd2.mdtu-ddm.projects.epam.com
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+file-excerpt-ceph:
+  http-endpoint: https://s3-openshift-storage.apps.cicd2.mdtu-ddm.projects.epam.com
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+excerpt-signature-ceph:
+  http-endpoint: https://s3-openshift-storage.apps.cicd2.mdtu-ddm.projects.epam.com
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+excerpt-templates-ceph:
+  http-endpoint: https://s3-openshift-storage.apps.cicd2.mdtu-ddm.projects.epam.com
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+
+s3:
+  config:
+    client:
+      protocol: http
+    options:
+      pathStyleAccess: true
+
+dso:
+  url: https://dig-sign-ops-lowcode-dev-dev.apps.cicd2.mdtu-ddm.projects.epam.com
+
+digital-document-service:
+  url: localhost:12132
+
+logging:
+  level:
+    root: INFO
+    org.zalando.logbook: TRACE
+
+audit:
+  kafka:
+    bootstrap: kafka:9092
+    topic: audit-events
+    schema-registry-url: http://kafka:8081
+    ssl:
+      enabled: false
+
+locale:
+  language: en

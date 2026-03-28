@@ -1,0 +1,121 @@
+spring:
+  application:
+    name: excerpt-service
+  cache:
+    type: caffeine
+    cache-names: classForNameCache
+    caffeine:
+      spec: maximumSize=2000,expireAfterWrite=60m,recordStats
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+external-task-client:
+  enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /openapi
+
+management:
+  tracing:
+    baggage:
+      correlation:
+        enabled: true
+        fields: x-request-id, x-access-token, x-source-system, x-source-application,
+          x-source-business-process, x-source-business-activity
+      remote-fields: x-request-id, x-access-token, x-source-system, x-source-application,
+        x-source-business-process, x-source-business-activity
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: [ "w3c", "b3" ]
+  endpoints:
+    enabled-by-default: false
+    web:
+      exposure:
+        include: "*"
+    jmx:
+      exposure:
+        exclude: "*"
+  endpoint:
+    health:
+      enabled: true
+      show-details: always
+      group:
+        liveness:
+          include: livenessState, livenessResponseCheck, kafka
+        readiness:
+          include: readinessState, db, kafka
+    loggers:
+      enabled: true
+    prometheus:
+      enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+probes:
+  liveness:
+    failureThreshold: 10
+
+platform:
+  logging:
+    aspect:
+      enabled: false
+  security:
+    enabled: true
+    whitelist:
+      - /openapi
+      - /v3/api-docs/**
+      - /swagger-ui/**
+      - /actuator/**
+      - /v3/api-docs.yaml
+
+logbook:
+  exclude:
+    - /openapi
+    - /v3/api-docs/**
+    - /swagger-ui/**
+    - /actuator/**
+
+request-signature-ceph:
+  bucket: ${REQUEST_SIGNATURE_CEPH_BUCKET_NAME}
+file-excerpt-ceph:
+  bucket: ${FILE_EXCERPT_CEPH_BUCKET_NAME}
+excerpt-signature-ceph:
+  bucket: ${EXCERPT_SIGNATURE_CEPH_BUCKET_NAME}
+excerpt-templates-ceph:
+  bucket: ${EXCERPT_TEMPLATES_CEPH_BUCKET_NAME}
+
+data-platform:
+  kafka:
+    producer:
+      enabled: true
+    consumer:
+      enabled: true
+      group-id: excerpt-worker
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      trusted-packages:
+        - com.epam.digital.data.platform.excerpt.model
+      custom-config:
+        "[spring.deserializer.key.delegate.class]": org.apache.kafka.common.serialization.StringDeserializer
+        "[spring.deserializer.value.delegate.class]": org.springframework.kafka.support.serializer.JsonDeserializer
+        "[isolation.level]": read_committed
+    topic-properties:
+      creation:
+        enabled: true
+    topics:
+      pdf: generate-excerpt
+      docx: generate-excerpt-docx
+      csv: generate-excerpt-csv
+
+template:
+  path: word/document.xml
+

@@ -1,0 +1,24 @@
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "excerpt-service-api.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "excerpt-service-api.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "excerpt-service-api.selectorLabels" . | nindent 6 }}
+  rules:
+    - from:
+        - source:
+            notRequestPrincipals:
+              - '*'
+      to:
+        - operation:
+            notPaths:
+              - /actuator*
+              - /openapi
+              - /swagger-ui/*
+              - /v3*
+  action: DENY

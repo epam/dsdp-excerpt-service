@@ -1,0 +1,209 @@
+clusterName: ""
+image:
+  pullPolicy: Always
+  pullSecrets:
+    - regcred
+  repository: excerpt-service-api
+  tag: latest
+
+global:
+  deploymentMode: null
+  deploymentStrategy: Recreate
+  imageRegistry:
+  imagePullSecrets: []
+
+config:
+  logging:
+    aspect:
+      enabled: false
+  server:
+    max-http-request-header-size: 32KB
+  datasource:
+    connectionTimeout: 30000
+    maxPoolSize: 10
+  dso:
+    url: http://digital-signature-ops:8080
+
+  digitalDocumentService:
+    url: http://digital-document-service:8080
+
+  audit:
+    kafka:
+      schemaRegistryUrl: ""
+
+  camunda:
+    url: http://bpms:8080/api
+    workerId: excerpt-worker-${random.uuid}
+    asyncResponseTimeout: 10000
+    lockDuration: 300000
+    maxTasks: 10
+    dateFormat: "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+    disableBackoffStrategy: true
+    disableAutoFetching: false
+
+  storage:
+    applicationContext:
+      type: external
+    externalContext:
+      service:
+        baseUrl: http://application-external-context:8080/v1alpha/applications
+  tracing:
+    samplingProbability: 0.1
+
+container:
+  extraEnvVars: ""
+  extraVolumes: ""
+  extraVolumeMounts: ""
+  livenessProbe: |
+    httpGet:
+      path: /actuator/health/liveness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 1
+    initialDelaySeconds: 180
+    periodSeconds: 20
+    successThreshold: 1
+    timeoutSeconds: 5
+  port: 8080
+  readinessProbe: |
+    httpGet:
+      path: /actuator/health/readiness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: X-B3-Sampled
+          value: "0"
+    failureThreshold: 30
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+  resources:
+    limits: {}
+    requests: {}
+  securityContext: {}
+
+extraInitContainers: ""
+
+extraTrafficExcludeOutboundPorts: "6379,9093,26379,26380,6380,5432,9092,9000"
+
+postgres:
+  database: "excerpt"
+  databaseOverride: ""  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
+  integrationSecretName: "postgresql-connection-details"
+  appSecretName: "postgresql-app-secrets"
+  # optianoal parameters if secret does not include connection parameters
+  host: ""
+  port: ""
+
+kafka:
+  bootstrapServers: ""  # kafka-cluster-kafka-bootstrap:9093
+  secretName: ""  #  [REQUIRED] Secret for kafka integration
+  schemaRegistrySecretName: ""  # [REQUIRED] Secret for kafka schema registry integration
+  ssl:
+    enabled: true
+    certType: PEM
+  clusterName: kafka-cluster
+  numPartitions: 15
+  replicationFactor: 1
+  sslCertType: PEM
+
+keycloak:
+  certificatesEndpoint: /protocol/openid-connect/certs
+  url: ""   # https://keycloak.example.com/auth
+  realms:
+    admin: admin
+    mygov-biz: mygov-biz-portal
+  externalTaskUser:
+    clientId: external-task-user
+    secretName: keycloak-client-external-task-user-realm-admin-secret
+
+s3:
+  host: ""  # MinIO host in format [address]:[port]/[address]
+  transportProtocol: "http"  # http/https - Java configuration wait for http/https
+  certSecretName: ""
+  certSecretKey: ""
+  buckets:
+    excerptTemplatesBucket:
+      nameOverride: ""
+      name: excerpt-templates
+    fileExcerptBucket:
+      nameOverride: ""
+      name: file-excerpt-bucket
+
+
+hpa:
+  enabled: false
+  maxReplicas: 3
+  minReplicas: 1
+
+istio:
+  sidecar:
+    enabled: true
+    requestsLimitsEnabled: true
+    resources:
+      limits: {}
+      requests: {}
+
+nodeSelector: {}
+
+podSecurityContext: {}
+
+replicas: ""
+
+schedulerName: ""
+
+dnsPolicy: ""
+
+dbchecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+kafkachecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+auditchecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+service:
+  port: 8080
+
+serviceAccount:
+  create: true
+
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  scrapePath: /actuator/prometheus
+
+terminationGracePeriodSeconds: 30
+
+otelExporter:
+  endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"

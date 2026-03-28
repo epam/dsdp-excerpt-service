@@ -1,0 +1,74 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  cache:
+    type: caffeine
+    cache-names: classForNameCache
+    caffeine:
+      spec: maximumSize=2000,expireAfterWrite=60m,recordStats
+
+data-platform:
+  kafka:
+    bootstrap: localhost:9092
+    consumer:
+      enabled: true
+      group-id: excerpt-worker
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      trusted-packages:
+        - com.epam.digital.data.platform.excerpt.model
+      custom-config:
+        "[spring.deserializer.key.delegate.class]": org.apache.kafka.common.serialization.StringDeserializer
+        "[spring.deserializer.value.delegate.class]": org.springframework.kafka.support.serializer.JsonDeserializer
+        "[isolation.level]": read_committed
+    topics:
+      pdf: generate-excerpt
+    ssl:
+      enabled: false
+audit:
+  kafka:
+    bootstrap: localhost:9092
+    topic: audit-events
+    schema-registry-url: http://localhost:8081
+    ssl:
+      enabled: false
+
+file-excerpt-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+excerpt-templates-ceph:
+  http-endpoint: localhost:5555
+  access-key: access-key
+  secret-key: secret-key
+  bucket: bucket
+dso:
+  url: http://digital-signature-ops:8080
+
+digital-document-service:
+  url: http://digital-document-service:8080
+
+external-task-client:
+  enabled: true
+
+keycloak:
+  url: http://keycloak:8080
+  system-user:
+    realm: admin
+    client-id: client-id
+    client-secret: secret
+
+storage:
+  application-context:
+    type: external
+  externalContext:
+    service:
+      base-url: http://localhost:8081/v1alpha/applications
+
+camunda:
+  bpm:
+    client:
+      base-url: https://localhost:10201/api
+      disable-auto-fetching: true
