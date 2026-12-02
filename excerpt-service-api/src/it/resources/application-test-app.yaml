@@ -1,4 +1,6 @@
 spring:
+  main:
+    allow-bean-definition-overriding: true
   jpa:
     hibernate:
       ddl-auto: update
@@ -11,6 +13,8 @@ spring:
       spec: maximumSize=2000,expireAfterWrite=60m,recordStats
 
 data-platform:
+  signature:
+    enabled: false
   kafka:
     bootstrap: localhost:9092
     topic-properties:
@@ -23,7 +27,8 @@ audit:
   kafka:
     bootstrap: localhost:9092
     topic: audit-events
-    schema-registry-url: http://localhost:8081
+    schema-registry: 
+      url: http://localhost:8081
     ssl:
       enabled: false
 
@@ -48,7 +53,7 @@ excerpt-templates-ceph:
   secret-key: secret-key
   bucket: bucket
 
-dso:
+digital-signature-service:
   url: http://digital-signature-ops:8080
 
 digital-document-service:
@@ -73,6 +78,16 @@ storage:
   externalContext:
     service:
       base-url: http://localhost:8081/v1alpha/applications
+  datafactory-excerpt-signature-storage:
+    type: ceph
+    backend:
+      ceph:
+        http-endpoint: ${excerpt-signature-ceph.http-endpoint}
+        access-key: ${excerpt-signature-ceph.access-key}
+        secret-key: ${excerpt-signature-ceph.secret-key}
+        bucket: ${excerpt-signature-ceph.bucket}
 
 locale:
   language: en
+
+CSRF_SECRET: test-csrf-secret-for-integration-tests

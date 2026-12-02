@@ -42,12 +42,13 @@ import com.epam.digital.data.platform.integration.ceph.service.CephService;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 class ExcerptControllerIT extends BaseIT {
@@ -55,13 +56,8 @@ class ExcerptControllerIT extends BaseIT {
   @Autowired
   JwtHelper jwtHelper;
 
-  @MockBean(name = "excerptCephService")
+  @MockitoBean(name = "excerptCephService")
   CephService excerptCephService;
-
-  @Mock
-  CephObject cephObject;
-  @Mock
-  CephObjectMetadata cephObjectMetadata;
 
   private static String OFFICER_TOKEN;
 
@@ -95,7 +91,7 @@ class ExcerptControllerIT extends BaseIT {
         .andExpect(jsonPath("$.excerptIdentifier").exists());
 
     // then
-    var id = objectMapper.readValue(resultActions.andReturn().getResponse().getContentAsString(),
+    var id = jsonMapper.readValue(resultActions.andReturn().getResponse().getContentAsString(),
         ExcerptEntityId.class).getExcerptIdentifier();
 
     ExcerptRecord excerptRecord = excerptRecordRepository.findById(id).get();
@@ -138,6 +134,8 @@ class ExcerptControllerIT extends BaseIT {
     // given
     String resultExcerpt = "Result excerpt";
 
+    var cephObject = Mockito.mock(CephObject.class);
+    var cephObjectMetadata = Mockito.mock(CephObjectMetadata.class);
     when(excerptCephService.get("bucket", "11111111-1111-1111-1111-111111111111"))
         .thenReturn(Optional.ofNullable(cephObject));
     when(cephObject.getMetadata()).thenReturn(cephObjectMetadata);

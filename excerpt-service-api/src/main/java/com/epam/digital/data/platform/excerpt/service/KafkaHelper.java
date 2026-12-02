@@ -58,6 +58,7 @@ public class KafkaHelper {
 
     future.whenComplete((stringRequestSendResult, throwable) -> {
       if (throwable != null) {
+        log.warn("Failed to send excerpt generation event to Kafka, record marked as FAILED: id={}", newRecord.getId(), throwable);
         newRecord.setStatus(FAILED);
         newRecord.setStatusDetails("Failed to send data for processing");
         excerptRecordRepository.save(newRecord);

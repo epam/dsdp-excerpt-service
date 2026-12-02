@@ -25,14 +25,11 @@ import freemarker.template.Template;
 import freemarker.template.TemplateException;
 import java.io.IOException;
 import java.io.StringWriter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PdfWorkerFreemarkerPdfWorkerHtmlRenderer implements PdfWorkerHtmlRenderer {
 
-  private final Logger log = LoggerFactory.getLogger(PdfWorkerFreemarkerPdfWorkerHtmlRenderer.class);
   private final Configuration freemarkerConfig;
 
   public PdfWorkerFreemarkerPdfWorkerHtmlRenderer(Configuration freemarkerConfig) {
@@ -62,15 +59,12 @@ public class PdfWorkerFreemarkerPdfWorkerHtmlRenderer implements PdfWorkerHtmlRe
       template.process(jsonData, htmlReport);
       return htmlReport.toString();
     } catch (TemplateException e) {
-      log.error("Template to html conversion exception", e);
-      throw new ExcerptProcessingException(FAILED, "Template to HTML conversion fails");
+      throw new ExcerptProcessingException(FAILED, "Template to HTML conversion fails", e);
     } catch (IOException e) {
-      log.error("Template to html conversion IOException", e);
       throw new ExcerptProcessingException(FAILED,
-          "IOException occurred while converting template to HTML");
+          "IOException occurred while converting template to HTML", e);
     } catch (Exception e) {
-      log.error("Template to html conversion Exception", e);
-      throw new ExcerptProcessingException(FAILED, "Template to HTML conversion fails");
+      throw new ExcerptProcessingException(FAILED, "Template to HTML conversion fails", e);
     }
   }
 }

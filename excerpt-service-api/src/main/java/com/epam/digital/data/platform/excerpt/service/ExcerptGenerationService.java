@@ -17,6 +17,8 @@
 package com.epam.digital.data.platform.excerpt.service;
 
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
+import com.epam.digital.data.platform.excerpt.core.util.Header;
+import com.epam.digital.data.platform.excerpt.exception.MandatoryHeaderMissingException;
 import com.epam.digital.data.platform.excerpt.exception.SigningNotAllowedException;
 import com.epam.digital.data.platform.excerpt.model.RequestContext;
 import com.epam.digital.data.platform.excerpt.model.SecurityContext;
@@ -27,9 +29,11 @@ import com.epam.digital.data.platform.excerpt.model.ExcerptEntityId;
 import com.epam.digital.data.platform.excerpt.model.ExcerptEventDto;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.IN_PROGRESS;
 
@@ -42,22 +46,29 @@ public class ExcerptGenerationService {
   private final LocalizedExcerptTemplateProvider localizedExcerptTemplateProvider;
   private final KafkaHelper kafkaHelper;
   private final JwtHelper jwtHelper;
+  private final DigitalSignatureService digitalSignatureService;
 
+  private final boolean isDigitalSignatureEnabled;
 
   public ExcerptGenerationService(
       ExcerptRecordRepository excerptRecordRepository,
       LocalizedExcerptTemplateProvider localizedExcerptTemplateProvider,
       KafkaHelper kafkaHelper,
-      JwtHelper jwtHelper) {
+      JwtHelper jwtHelper,
+      DigitalSignatureService digitalSignatureService,
+      @Value("${dataplatform.signature.enabled}") boolean isDigitalSignatureEnabled) {
     this.excerptRecordRepository = excerptRecordRepository;
     this.localizedExcerptTemplateProvider = localizedExcerptTemplateProvider;
     this.kafkaHelper = kafkaHelper;
     this.jwtHelper = jwtHelper;
+    this.digitalSignatureService = digitalSignatureService;
+    this.isDigitalSignatureEnabled = isDigitalSignatureEnabled;
   }
 
   public ExcerptEntityId generateExcerpt(ExcerptEventDto excerptEventDto,
                                          RequestContext requestContext,
                                          SecurityContext securityContext) {
+    validateAndSaveSignatures(excerptEventDto, requestContext, securityContext);
     var excerptTemplate = localizedExcerptTemplateProvider.getLocalizedTemplate(excerptEventDto);
     validateSignatureRequired(excerptTemplate, excerptEventDto);
 
@@ -66,6 +77,36 @@ public class ExcerptGenerationService {
     kafkaHelper.send(newRecord, excerptTemplate.getTemplateName(), excerptEventDto.getExcerptInputData(), excerptTemplate.getTemplateType());
 
     return new ExcerptEntityId(newRecord.getId());
+  }
+
+  private void validateAndSaveSignatures(
+      ExcerptEventDto excerptEventDto, RequestContext requestContext, SecurityContext securityContext) {
+    if (!isDigitalSignatureEnabled) {
+      return;
+    }
+    verifyMandatoryHeaders(securityContext);
+
+    digitalSignatureService.checkSignature(
+        excerptEventDto, securityContext.getDigitalSignatureDerived(), requestContext.getProcessInstanceId(),
+        securityContext.getAccessToken());
+
+    digitalSignatureService.saveSignature(securityContext.getDigitalSignature(), requestContext.getProcessInstanceId(),
+        securityContext.getAccessToken());
+    digitalSignatureService.saveSignature(securityContext.getDigitalSignatureDerived(), requestContext.getProcessInstanceId(),
+        securityContext.getAccessToken());
+  }
+
+  private void verifyMandatoryHeaders(SecurityContext context) {
+    var missedHeaders = new ArrayList<String>();
+    if (context.getDigitalSignature() == null) {
+      missedHeaders.add(Header.X_DIGITAL_SIGNATURE.getHeaderName());
+    }
+    if (context.getDigitalSignatureDerived() == null) {
+      missedHeaders.add(Header.X_DIGITAL_SIGNATURE_DERIVED.getHeaderName());
+    }
+    if (!missedHeaders.isEmpty()) {
+      throw new MandatoryHeaderMissingException(missedHeaders);
+    }
   }
 
   private void validateSignatureRequired(ExcerptTemplate excerptTemplate, ExcerptEventDto eventDto) {

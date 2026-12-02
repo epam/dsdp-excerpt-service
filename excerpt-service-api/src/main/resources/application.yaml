@@ -11,6 +11,22 @@ spring:
   web:
     resources:
       add-mappings: false
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 30000
+      httpclient:
+        hc5:
+          enabled: true
+        maxConnections: 200
+        maxConnectionsPerRoute: 50
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESS}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
 
 external-task-client:
   enabled: true
@@ -26,15 +42,20 @@ management:
         enabled: true
         fields: x-request-id, x-access-token, x-source-system, x-source-application,
           x-source-business-process, x-source-business-activity
-      remote-fields: x-request-id, x-access-token, x-source-system, x-source-application,
+      remote-fields: x-request-id, x-source-system, x-source-application,
         x-source-business-process, x-source-business-activity
-    enabled: true
+    export:
+      enabled: true
     sampling:
       probability: 1.0
     propagation:
-      type: [ "w3c", "b3" ]
+      produce: ["w3c", "b3"]
+      consume: ["w3c", "b3"]
+  opentelemetry:
+    enabled: false
   endpoints:
-    enabled-by-default: false
+    access:
+      default: none
     web:
       exposure:
         include: "*"
@@ -43,22 +64,22 @@ management:
         exclude: "*"
   endpoint:
     health:
-      enabled: true
-      show-details: always
+      access: read-only
+      show-details: never
       group:
         liveness:
           include: livenessState, livenessResponseCheck, kafka
         readiness:
-          include: readinessState, db, kafka
-    loggers:
-      enabled: true
+          include: readinessState, db, kafka, kafkaSchemaRegistry
     prometheus:
-      enabled: true
+      access: read-only
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
+    schema-registry:
+      url: ${audit.kafka.schema-registry.url}
 
 probes:
   liveness:
@@ -70,19 +91,33 @@ platform:
       enabled: false
   security:
     enabled: true
+    bpms-system-user-client-id: ${BPMS_SYSTEM_USER_CLIENT_ID:system-user}
     whitelist:
       - /openapi
       - /v3/api-docs/**
       - /swagger-ui/**
-      - /actuator/**
+      - /actuator/health/liveness
+      - /actuator/health/readiness
+      - /actuator/prometheus
       - /v3/api-docs.yaml
 
 logbook:
+  strategy: without-body
   exclude:
     - /openapi
     - /v3/api-docs/**
     - /swagger-ui/**
     - /actuator/**
+  obfuscate:
+    headers:
+      - proxy-authorization
+      - set-cookie
+      - authorization
+      - x-access-token
+      - x-id-token
+      - x-userinfo
+      - cookie
+      - baggage
 
 request-signature-ceph:
   bucket: ${REQUEST_SIGNATURE_CEPH_BUCKET_NAME}
@@ -119,3 +154,26 @@ data-platform:
 template:
   path: word/document.xml
 
+logging:
+  config: classpath:log4j2-json-console.xml
+
+external-task:
+  rabbitmq:
+    enabled: false
+    concurrent-consumers: 1
+    max-concurrent-consumers: 5
+    prefetch-count: 1
+    retry-max-attempts: 3
+    retry-initial-interval-ms: 1000
+    retry-multiplier: 2.0
+    retry-max-interval-ms: 30000
+    exchange-name: ${RABBITMQ_EXCHANGE_NAME:}
+    consecutive-active-trigger: 10
+    start-consumer-min-interval-ms: 10000
+    stop-consumer-min-interval-ms: 60000
+    consecutive-idle-trigger: 10
+    topics:
+      - topic-name: file-generation-topic
+        queue-name: ${external-task.rabbitmq.exchange-name:}.file-generation-topic-queue
+        exchange-name: ${external-task.rabbitmq.exchange-name:}
+        routing-key: file-generation-topic

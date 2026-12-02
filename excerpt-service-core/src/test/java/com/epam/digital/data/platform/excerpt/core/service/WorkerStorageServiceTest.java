@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 EPAM Systems.
+ * Copyright 2026 EPAM Systems.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.epam.digital.data.platform.excerpt.docx.service;
+package com.epam.digital.data.platform.excerpt.core.service;
 
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.COMPLETED;
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.FAILED;
@@ -40,9 +40,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class DocxWorkerStorageServiceTest {
+class WorkerStorageServiceTest {
 
-  private DocxWorkerStorageService service;
+  private WorkerStorageService service;
 
   private static final String BUCKET = "bucket";
   private static final String CEPH_OBJECT_CONTENT_TYPE = "application/octet-stream";
@@ -58,7 +58,7 @@ class DocxWorkerStorageServiceTest {
 
   @BeforeEach
   void init() {
-    service = new DocxWorkerStorageService(recordFacade, cephService, BUCKET);
+    service = new WorkerStorageService(recordFacade, cephService, BUCKET);
   }
 
   @Test

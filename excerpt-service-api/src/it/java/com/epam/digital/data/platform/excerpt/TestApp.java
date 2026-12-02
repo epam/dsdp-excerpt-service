@@ -20,8 +20,7 @@ import com.epam.digital.data.platform.excerpt.config.OpenApiConfig;
 import com.epam.digital.data.platform.excerpt.config.TestBeansConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.freemarker.FreeMarkerAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -30,8 +29,11 @@ import org.springframework.test.context.ActiveProfiles;
  * The class represents a spring boot application runner that is used for openapi-doc generation.
  */
 @SpringBootApplication(
-        exclude = {DataSourceAutoConfiguration.class, FreeMarkerAutoConfiguration.class},
-        scanBasePackages = {"com.epam.digital.data.platform.excerpt.controller"})
+        exclude = {DataSourceAutoConfiguration.class},
+        scanBasePackages = {
+            "com.epam.digital.data.platform.excerpt.controller",
+            "com.epam.digital.data.platform.excerpt.mapper"
+        })
 @ActiveProfiles("test-app")
 @Import({TestBeansConfig.class, OpenApiConfig.class})
 @EnableCaching

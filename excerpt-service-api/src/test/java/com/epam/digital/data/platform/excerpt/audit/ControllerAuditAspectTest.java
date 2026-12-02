@@ -27,14 +27,14 @@ import com.epam.digital.data.platform.excerpt.exception.MockService;
 import com.epam.digital.data.platform.excerpt.model.ExcerptEntityId;
 import com.epam.digital.data.platform.excerpt.model.RequestContext;
 import com.epam.digital.data.platform.excerpt.model.SecurityContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestComponent;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,8 +55,6 @@ import static org.mockito.Mockito.when;
     ControllerAuditAspect.class,
     ApplicationExceptionHandler.class
 })
-@MockBean(ObjectMapper.class)
-@MockBean(TraceProvider.class)
 class ControllerAuditAspectTest {
 
   private static final UUID ENTITY_ID = UUID.fromString("123e4567-e89b-12d3-a456-426655440000");
@@ -68,9 +66,13 @@ class ControllerAuditAspectTest {
   @Autowired
   private MockNonControllerClient nonControllerClient;
 
-  @MockBean
+  @MockitoBean
   private MockService mockService;
-  @MockBean
+  @MockitoBean
+  private JsonMapper jsonMapper;
+  @MockitoBean
+  private TraceProvider traceProvider;
+  @MockitoBean
   private RestAuditEventsFacade restAuditEventsFacade;
 
   @Mock

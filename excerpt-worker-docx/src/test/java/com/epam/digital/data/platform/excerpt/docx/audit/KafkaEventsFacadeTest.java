@@ -24,7 +24,7 @@ import com.epam.digital.data.platform.starter.audit.model.AuditSourceInfo;
 import com.epam.digital.data.platform.starter.audit.model.EventType;
 import com.epam.digital.data.platform.starter.audit.service.AuditService;
 import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -49,7 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {TokenParser.class, ObjectMapper.class})
+@ContextConfiguration(classes = {TokenParser.class, JsonMapper.class})
 class KafkaEventsFacadeTest {
 
   private static final String APP_NAME = "application";
@@ -66,11 +66,11 @@ class KafkaEventsFacadeTest {
 
   private KafkaEventsFacade kafkaEventsFacade;
 
-  @MockBean
+  @MockitoBean
   private AuditService auditService;
-  @MockBean
+  @MockitoBean
   private AuditSourceInfoProvider auditSourceInfoProvider;
-  @MockBean
+  @MockitoBean
   private TraceProvider traceProvider;
   @Autowired
   private TokenParser tokenParser;

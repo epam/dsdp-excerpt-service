@@ -38,11 +38,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
 class DocxWorkerExcerptListenerIT extends BaseIT {
 
@@ -63,17 +62,15 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
   @Autowired
   DocxWorkerExcerptListener docxWorkerExcerptListener;
 
-  @Captor
-  ArgumentCaptor<Map<String, byte[]>> captor;
-
-  @MockBean(name = "excerptCephService")
+  @MockitoBean(name = "excerptCephService")
   CephService excerptCephService;
-  @MockBean(name = "excerptTemplatesCephService")
+  @MockitoBean(name = "excerptTemplatesCephService")
   CephService excerptTemplatesCephService;
-  @MockBean
+  @MockitoBean
   ZipUtil zipUtil;
-  @MockBean
+  @MockitoBean
   private TraceProvider traceProvider;
+  JsonMapper jsonMapper = JsonMapper.builder().build();
 
   @BeforeEach
   void init(){
@@ -89,7 +86,7 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
     saveExcerptTemplateToDatabase(EXCERPT_TYPE, FOLDER_PATH);
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -98,8 +95,9 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
     docxWorkerExcerptListener.generate(new Request<>(excerptWorkerEventDto));
 
     // then
+    var captor = ArgumentCaptor.forClass(Map.class);
     verify(zipUtil).packInZip(captor.capture());
-    var resultDocumentXml = captor.getValue().get(templatePath);
+    var resultDocumentXml = (byte[]) captor.getValue().get(templatePath);
     var expectedDocumentXml = helper.getFilesWithPathInFolder("/expected.docx").get(templatePath);
     var status = excerptRecordRepository.findById(excerptWorkerEventDto.getRecordId()).get().getStatus();
 
@@ -111,7 +109,7 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
   void failWhenTemplateNotFoundInDatabase() throws IOException {
     // given
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -137,7 +135,7 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
     saveExcerptTemplateToDatabase(EXCERPT_TYPE, FOLDER_PATH + "_");
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -164,7 +162,7 @@ class DocxWorkerExcerptListenerIT extends BaseIT {
     saveExcerptTemplateToDatabase(EXCERPT_TYPE, FOLDER_PATH);
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());

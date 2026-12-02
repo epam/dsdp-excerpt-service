@@ -22,6 +22,7 @@ public class RequestContext {
   private String sourceApplication;
   private String sourceBusinessProcess;
   private String sourceBusinessActivity;
+  private String processInstanceId;
 
   public String getSourceSystem() {
     return sourceSystem;
@@ -53,5 +54,13 @@ public class RequestContext {
 
   public void setSourceBusinessActivity(String sourceBusinessActivity) {
     this.sourceBusinessActivity = sourceBusinessActivity;
+  }
+
+  public String getProcessInstanceId() {
+    return processInstanceId;
+  }
+
+  public void setProcessInstanceId(String processInstanceId) {
+    this.processInstanceId = processInstanceId;
   }
 }

@@ -34,8 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
 class CsvWorkerExcerptListenerIT extends BaseIT {
 
@@ -50,13 +50,14 @@ class CsvWorkerExcerptListenerIT extends BaseIT {
   @Autowired
   CsvWorkerExcerptListener csvWorkerExcerptListener;
 
-  @MockBean(name = "excerptCephService")
+  @MockitoBean(name = "excerptCephService")
   CephService excerptCephService;
-  @MockBean(name = "excerptTemplatesCephService")
+  @MockitoBean(name = "excerptTemplatesCephService")
   CephService excerptTemplatesCephService;
-
-  @MockBean
+  @MockitoBean
   private TraceProvider traceProvider;
+
+  JsonMapper jsonMapper = JsonMapper.builder().build();
 
   @BeforeEach
   void init(){
@@ -67,7 +68,7 @@ class CsvWorkerExcerptListenerIT extends BaseIT {
   void shouldCreateExcerpt() throws IOException {
     // given
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     saveExcerptTemplateToDatabase(EXCERPT_TYPE, FOLDER_PATH);
@@ -89,7 +90,7 @@ class CsvWorkerExcerptListenerIT extends BaseIT {
     when(excerptTemplatesCephService.getAsString(bucket, FOLDER_PATH)).thenReturn(Optional.empty());
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -108,7 +109,7 @@ class CsvWorkerExcerptListenerIT extends BaseIT {
   void shouldSaveErrorDescriptionToDatabaseWhenGenerationFail() throws IOException {
     // given
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());

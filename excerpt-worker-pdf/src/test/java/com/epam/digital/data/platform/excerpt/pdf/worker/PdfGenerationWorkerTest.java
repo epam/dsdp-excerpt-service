@@ -18,7 +18,7 @@ package com.epam.digital.data.platform.excerpt.pdf.worker;
 
 import com.epam.digital.data.platform.excerpt.core.model.ExcerptWorkerEventDto;
 import com.epam.digital.data.platform.excerpt.pdf.service.PdfWorkerExcerptService;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
 import com.epam.digital.data.platform.taskworker.config.TaskExecutorProperties;
 import io.micrometer.observation.ObservationRegistry;
 import org.camunda.bpm.client.task.ExternalTask;
@@ -70,9 +70,10 @@ class PdfGenerationWorkerTest {
     when(externalTask.getVariable("fileTemplate")).thenReturn(fileTemplateName);
     when(externalTask.getVariable("fileData")).thenReturn(fileData);
     when(externalTask.getVariable("fileLanguage")).thenReturn(null);
+    when(externalTask.getVariable("rootProcessInstanceId")).thenReturn("rootApplicationId");
 
     var expectedEventDto = ExcerptWorkerEventDto.builder().excerptType(fileTemplateName).excerptInputData(fileData).build();
-    when(pdfWorkerExcerptService.generateFile(expectedEventDto)).thenReturn(expectedFileId);
+    when(pdfWorkerExcerptService.generateFile(expectedEventDto, "rootApplicationId")).thenReturn(expectedFileId);
 
     // when
     var result = pdfGenerationWorker.executeExternalTask(externalTask, externalTaskService);
@@ -81,7 +82,7 @@ class PdfGenerationWorkerTest {
     assertThat(result).hasSize(1)
         .containsEntry("fileId", expectedFileId);
 
-    verify(pdfWorkerExcerptService).generateFile(expectedEventDto);
+    verify(pdfWorkerExcerptService).generateFile(expectedEventDto, "rootApplicationId");
   }
 
   @Test
@@ -96,9 +97,10 @@ class PdfGenerationWorkerTest {
     when(externalTask.getVariable("fileTemplate")).thenReturn(fileTemplateName);
     when(externalTask.getVariable("fileData")).thenReturn(fileData);
     when(externalTask.getVariable("fileLanguage")).thenReturn("ua");
+    when(externalTask.getVariable("rootProcessInstanceId")).thenReturn("rootApplicationId");
 
     var expectedEventDto = ExcerptWorkerEventDto.builder().excerptType(expectedTemplateNameWithLanguage).excerptInputData(fileData).build();
-    when(pdfWorkerExcerptService.generateFile(expectedEventDto)).thenReturn(expectedFileId);
+    when(pdfWorkerExcerptService.generateFile(expectedEventDto, "rootApplicationId")).thenReturn(expectedFileId);
 
     // when
     var result = pdfGenerationWorker.executeExternalTask(externalTask, externalTaskService);
@@ -107,6 +109,6 @@ class PdfGenerationWorkerTest {
     assertThat(result).hasSize(1)
             .containsEntry("fileId", expectedFileId);
 
-    verify(pdfWorkerExcerptService).generateFile(expectedEventDto);
+    verify(pdfWorkerExcerptService).generateFile(expectedEventDto, "rootApplicationId");
   }
 }

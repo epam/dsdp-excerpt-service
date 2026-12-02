@@ -36,7 +36,7 @@ public class DocxWorkerExcerptListener {
     this.docxWorkerExcerptService = docxWorkerExcerptService;
   }
 
-  @AuditableListener(action = "EXCERPT GENERATION")
+  @AuditableListener(action = "WORKER_EXCERPT_DOCX")
   @KafkaListener(
       topics = "\u0023{kafkaProperties.topics['docx']}",
       groupId = "\u0023{kafkaProperties.consumer.groupId}",

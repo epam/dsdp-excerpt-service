@@ -23,7 +23,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.5</version>
+    <version>4.1.2</version>
   </parent>
 
   <groupId>com.epam.digital.data.platform</groupId>
@@ -51,36 +51,60 @@
     <ddm.starter.security.version>1.0.0-SNAPSHOT</ddm.starter.security.version>
     <ddm.starter.audit.version>1.0.0-SNAPSHOT</ddm.starter.audit.version>
     <ddm.ceph.client.version>1.0.0-SNAPSHOT</ddm.ceph.client.version>
-    <digital.signature.ops.api.version>1.0.0-SNAPSHOT</digital.signature.ops.api.version>
-    <digital.signature.ops.client.version>1.0.0-SNAPSHOT</digital.signature.ops.client.version>
+    <digital-signature-service-api.version>1.0.0-SNAPSHOT</digital-signature-service-api.version>
+    <digital-signature-service-client.version>1.0.0-SNAPSHOT</digital-signature-service-client.version>
     <camunda-external-task-worker-starter.version>1.0.0-SNAPSHOT</camunda-external-task-worker-starter.version>
     <ddm-digital-document-client.version>1.0.0-SNAPSHOT</ddm-digital-document-client.version>
-    <spring.cloud.version>2025.0.0</spring.cloud.version>
-    <springdoc.openapi.ui.version>2.8.15</springdoc.openapi.ui.version>
+    <ddm-form-data-storage-application-external-context.version>1.0.0-SNAPSHOT</ddm-form-data-storage-application-external-context.version>
+    <ddm-form-data-storage-s3.version>1.0.0-SNAPSHOT</ddm-form-data-storage-s3.version>
+    <spring-cloud.version>2025.1.4</spring-cloud.version>
+    <springdoc.openapi.ui.version>3.1.1</springdoc.openapi.ui.version>
     <openhtmltopdf.version>1.0.10</openhtmltopdf.version>
-    <apache.poi.version>4.1.2</apache.poi.version>
-    <embedded.database.zonky.version>2.7.1</embedded.database.zonky.version>
-    <embedded.postgres.zonky.version>2.2.0</embedded.postgres.zonky.version>
-    <embedded-postgres-binaries.version>17.7.0</embedded-postgres-binaries.version>
+    <apache.poi.version>5.4.0</apache.poi.version>
+    <embedded.database.zonky.version>2.8.0</embedded.database.zonky.version>
+    <embedded.postgres.zonky.version>2.2.2</embedded.postgres.zonky.version>
+    <embedded-postgres-binaries.version>18.4.0</embedded-postgres-binaries.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <java.version>17</java.version>
-    <postgresql.version>42.7.9</postgresql.version>
-    <json-path.version>2.9.0</json-path.version>
-    <commons-compress.version>1.26.1</commons-compress.version>
-    <commons-io.version>2.15.1</commons-io.version>
-    <bouncycastle.version>1.78.1</bouncycastle.version>
-    <jose4j.version>0.9.6</jose4j.version>
+    <java.version>21</java.version>
+    <maven.compiler.source>${java.version}</maven.compiler.source>
+    <maven.compiler.target>${java.version}</maven.compiler.target>
+    <commons-io.version>2.22.0</commons-io.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+
+    <!-- Explicit dependency versions: unmanaged libraries or newer security fixes. -->
+    <bouncycastle-bom.version>1.86.1</bouncycastle-bom.version>
+    <rabbit-amqp-client.version>5.35.0</rabbit-amqp-client.version>
+    <snappy.version>1.1.10.9</snappy.version>
+    <lz4.version>1.11.4</lz4.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <groupId>org.springframework.cloud</groupId>
-        <artifactId>spring-cloud-dependencies</artifactId>
-        <version>${spring.cloud.version}</version>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bc-jdk18on-bom</artifactId>
+        <version>${bouncycastle-bom.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4.version}</version>
       </dependency>
       <dependency>
         <groupId>com.epam.digital.data.platform</groupId>
@@ -119,13 +143,13 @@
       </dependency>
       <dependency>
         <groupId>com.epam.digital.data.platform</groupId>
-        <artifactId>digital-signature-ops-api</artifactId>
-        <version>${digital.signature.ops.api.version}</version>
+        <artifactId>digital-signature-service-api</artifactId>
+        <version>${digital-signature-service-api.version}</version>
       </dependency>
       <dependency>
         <groupId>com.epam.digital.data.platform</groupId>
-        <artifactId>digital-signature-ops-client</artifactId>
-        <version>${digital.signature.ops.client.version}</version>
+        <artifactId>digital-signature-service-client</artifactId>
+        <version>${digital-signature-service-client.version}</version>
       </dependency>
       <dependency>
         <groupId>com.epam.digital.data.platform</groupId>
@@ -137,11 +161,26 @@
         <artifactId>ddm-digital-document-client</artifactId>
         <version>${ddm-digital-document-client.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.epam.digital.data.platform</groupId>
+        <artifactId>ddm-form-data-storage-application-external-context</artifactId>
+        <version>${ddm-form-data-storage-application-external-context.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.epam.digital.data.platform</groupId>
+        <artifactId>ddm-form-data-storage-s3</artifactId>
+        <version>${ddm-form-data-storage-s3.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>com.epam.digital.data.platform</groupId>
         <artifactId>excerpt-model</artifactId>
         <version>${excerpt.model.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
       </dependency>
 
       <dependency>
@@ -150,29 +189,9 @@
         <version>${springdoc.openapi.ui.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-compress</artifactId>
-        <version>${commons-compress.version}</version>
-      </dependency>
-      <dependency>
         <groupId>commons-io</groupId>
         <artifactId>commons-io</artifactId>
         <version>${commons-io.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.bouncycastle</groupId>
-        <artifactId>bcprov-jdk18on</artifactId>
-        <version>${bouncycastle.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.bitbucket.b_c</groupId>
-        <artifactId>jose4j</artifactId>
-        <version>${jose4j.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.jayway.jsonpath</groupId>
-        <artifactId>json-path</artifactId>
-        <version>${json-path.version}</version>
       </dependency>
 
       <dependency>
@@ -242,7 +261,6 @@
       <plugin>
         <groupId>org.cyclonedx</groupId>
         <artifactId>cyclonedx-maven-plugin</artifactId>
-        <version>2.7.10</version>
         <configuration>
           <outputName>bom-dt</outputName>
         </configuration>

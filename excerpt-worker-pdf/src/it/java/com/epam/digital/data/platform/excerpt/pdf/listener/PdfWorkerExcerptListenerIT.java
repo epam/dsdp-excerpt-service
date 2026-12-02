@@ -29,13 +29,11 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 
@@ -48,10 +46,9 @@ class PdfWorkerExcerptListenerIT extends BaseIT {
 
   @Autowired
   PdfWorkerExcerptListener pdfWorkerExcerptListener;
-  @Captor
-  ArgumentCaptor<ByteArrayInputStream> captor;
-  @MockBean(name = "excerptCephService")
+  @MockitoBean(name = "excerptCephService")
   CephService excerptCephService;
+  JsonMapper jsonMapper = JsonMapper.builder().build();
 
   @BeforeAll
   static void beforeAll() {
@@ -65,7 +62,7 @@ class PdfWorkerExcerptListenerIT extends BaseIT {
     saveExcerptTemplateToDatabase("template", template);
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -74,11 +71,12 @@ class PdfWorkerExcerptListenerIT extends BaseIT {
     pdfWorkerExcerptListener.generate(new Request<>(excerptWorkerEventDto));
 
     // then
+    var captor = ArgumentCaptor.forClass(byte[].class);
     verify(excerptCephService).put(any(), any(), any(), any(), captor.capture());
 
     PDFTextStripper pdfTextStripper = new PDFTextStripper();
     var expectedPdf = pdfTextStripper.getText(PDDocument.load(new File("src/it/resources/expected.pdf")));
-    var resultPdf = pdfTextStripper.getText(PDDocument.load(captor.getValue().readAllBytes()));
+    var resultPdf = pdfTextStripper.getText(PDDocument.load(captor.getValue()));
 
     var status = excerptRecordRepository.findById(excerptWorkerEventDto.getRecordId()).get().getStatus();
 
@@ -90,7 +88,7 @@ class PdfWorkerExcerptListenerIT extends BaseIT {
   void failWhenTemplateNotFoundInDatabase() throws IOException {
     // given
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());
@@ -115,7 +113,7 @@ class PdfWorkerExcerptListenerIT extends BaseIT {
     saveExcerptTemplateToDatabase("template", template);
 
     var requestJson = TestUtils.readClassPathResource("/json/request.json");
-    var excerptWorkerEventDto = new ObjectMapper().readValue(requestJson, ExcerptWorkerEventDto.class);
+    var excerptWorkerEventDto = jsonMapper.readValue(requestJson, ExcerptWorkerEventDto.class);
     var excerptRecord = saveExcerptRecordToDatabase(excerptWorkerEventDto);
 
     excerptWorkerEventDto.setRecordId(excerptRecord.getId());

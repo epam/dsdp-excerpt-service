@@ -16,7 +16,7 @@
 
 package com.epam.digital.data.platform.excerpt.csv.config;
 
-import com.fasterxml.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.dataformat.csv.CsvMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -25,6 +25,6 @@ public class CsvWorkerGenericConfig {
 
   @Bean
   CsvMapper csvMapper() {
-    return new CsvMapper();
+    return CsvMapper.builder().build();
   }
 }

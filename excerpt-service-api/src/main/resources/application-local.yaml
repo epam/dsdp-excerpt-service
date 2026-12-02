@@ -11,7 +11,8 @@ data-platform:
         replication-factor: 1
     ssl:
       enabled: false
-
+  signature:
+    enabled: false
 
 server:
   port: 7001
@@ -20,7 +21,7 @@ management:
   endpoint:
     health:
       probes:
-        enabled: true
+        access: read-only
 
 request-signature-ceph:
   http-endpoint: https://s3-openshift-storage.apps.cicd2.mdtu-ddm.projects.epam.com
@@ -50,13 +51,17 @@ s3:
     options:
       pathStyleAccess: true
 
-dso:
+digital-signature-service:
   url: https://dig-sign-ops-lowcode-dev-dev.apps.cicd2.mdtu-ddm.projects.epam.com
+
+digital-signature:
+  provider: nop
 
 digital-document-service:
   url: localhost:12132
 
 logging:
+  config: classpath:log4j2-local-console.xml
   level:
     root: INFO
     org.zalando.logbook: TRACE
@@ -65,9 +70,17 @@ audit:
   kafka:
     bootstrap: kafka:9092
     topic: audit-events
-    schema-registry-url: http://kafka:8081
+    schema-registry: 
+      url: http://kafka:8081
     ssl:
       enabled: false
 
 locale:
   language: en
+
+storage:
+  application-context:
+    type: external
+  externalContext:
+    service:
+      base-url: http://application-context-service:8080/v1alpha/applications

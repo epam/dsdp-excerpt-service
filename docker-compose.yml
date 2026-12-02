@@ -1,7 +1,7 @@
 version: '3.1'
 services:
   excerpt:
-    image: postgres:17.7
+    image: postgres:18.4
     environment:
       POSTGRES_DB: excerpt
       POSTGRES_USER: postgres
@@ -25,7 +25,7 @@ services:
 
   excerpt-service-api:
     build: .
-    platform: linux/x86_64
+    image: excerpt-service-api:latest
     container_name: excerpt-service-api
     user: root
     ports:

@@ -25,9 +25,8 @@ public final class AuditEventUtils {
   public static final String SOURCE_APPLICATION = "source_app";
   public static final String BUSINESS_PROCESS = "bp";
   public static final String BUSINESS_ACTIVITY = "act";
-  public static final String USER_DRFO = "1010101014";
   public static final String USER_KEYCLOAK_ID = "496fd2fd-3497-4391-9ead-41410522d06f";
-  public static final String USER_NAME = "Сидоренко Василь Леонідович";
+  public static final String PREFERRED_USERNAME = "automation_user";
 
   private AuditEventUtils() {}
 
@@ -41,6 +40,9 @@ public final class AuditEventUtils {
   }
 
   public static AuditUserInfo createUserInfo() {
-    return new AuditUserInfo(USER_NAME, USER_KEYCLOAK_ID, USER_DRFO);
+    return AuditUserInfo.AuditUserInfoBuilder.anAuditUserInfo()
+            .userKeycloakId(USER_KEYCLOAK_ID)
+            .userName(PREFERRED_USERNAME)
+            .build();
   }
 }

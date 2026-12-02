@@ -18,6 +18,7 @@ package com.epam.digital.data.platform.excerpt.service;
 
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
+import com.epam.digital.data.platform.excerpt.exception.MandatoryHeaderMissingException;
 import com.epam.digital.data.platform.excerpt.model.RequestContext;
 import com.epam.digital.data.platform.excerpt.model.SecurityContext;
 import com.epam.digital.data.platform.excerpt.util.JwtHelper;
@@ -34,9 +35,11 @@ import java.util.HashMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,7 +57,8 @@ class ExcerptGenerationServiceTest {
   KafkaHelper kafkaHelper;
   @Mock
   JwtHelper jwtHelper;
-
+  @Mock
+  DigitalSignatureService digitalSignatureService;
 
   @BeforeEach
   void setup() {
@@ -63,7 +67,9 @@ class ExcerptGenerationServiceTest {
             recordRepository,
             localizedExcerptTemplateProvider,
             kafkaHelper,
-            jwtHelper);
+            jwtHelper,
+            digitalSignatureService,
+            true);
   }
 
   @Test
@@ -96,13 +102,30 @@ class ExcerptGenerationServiceTest {
   }
 
   @Test
+  void exceptionIfHeadersAbsent() {
+
+    var expectedMessage =
+        "Mandatory header(s) missed: [X-Digital-Signature, X-Digital-Signature-Derived]";
+
+    String actualMessage = null;
+    try {
+      instance.generateExcerpt(buildExcerptEvent(), requestContext(), new SecurityContext());
+    } catch (MandatoryHeaderMissingException e) {
+      actualMessage = e.getMessage();
+    }
+    assertEquals(expectedMessage, actualMessage);
+  }
+
+  @Test
   void expectDigitalSignaturesNotProcessedIfDisabled() {
     instance =
         new ExcerptGenerationService(
             recordRepository,
             localizedExcerptTemplateProvider,
             kafkaHelper,
-            jwtHelper);
+            jwtHelper,
+            digitalSignatureService,
+            false);
     var record = new ExcerptRecord();
     record.setId(ID);
     when(recordRepository.save(any())).thenReturn(record);
@@ -114,6 +137,8 @@ class ExcerptGenerationServiceTest {
         .thenReturn(template);
 
     instance.generateExcerpt(mockExcerptEvent, requestContext(), securityContext());
+
+    verifyNoInteractions(digitalSignatureService);
   }
 
   private ExcerptEventDto buildExcerptEvent() {

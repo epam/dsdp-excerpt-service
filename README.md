@@ -9,7 +9,7 @@ This service provides a functionality for excerpts processing (creation, retriev
 
 ### Local development:
 ###### Prerequisites:
-1. Installed [Java 17](https://www.oracle.com/java/technologies/javase/jdk17-archive-downloads.html), [Maven](https://maven.apache.org/)
+1. Installed [Java 21](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html), [Maven](https://maven.apache.org/)
    and [Docker](https://www.docker.com/).
 2. Maven is configured to use Nexus repository with all needed dependencies.
 3. Docker is installed and configured

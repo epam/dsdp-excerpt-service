@@ -19,12 +19,11 @@ package com.epam.digital.data.platform.excerpt.service;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
 import com.epam.digital.data.platform.excerpt.exception.ExcerptNotFoundException;
 import com.epam.digital.data.platform.excerpt.exception.InvalidKeycloakIdException;
-import com.epam.digital.data.platform.excerpt.model.SecurityContext;
-import com.epam.digital.data.platform.excerpt.util.JwtHelper;
 import com.epam.digital.data.platform.excerpt.dao.ExcerptRecord;
 import com.epam.digital.data.platform.integration.ceph.model.CephObject;
 import com.epam.digital.data.platform.integration.ceph.model.CephObjectMetadata;
 import com.epam.digital.data.platform.integration.ceph.service.CephService;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import java.util.HashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,21 +45,20 @@ class ExcerptRetrievingServiceTest {
 
   private static final UUID ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
   private static final String BUCKET_NAME = "bucket";
-  private static final String TOKEN = "token";
 
   private ExcerptRetrievingService instance;
 
   @Mock
   private ExcerptRecordRepository recordRepository;
   @Mock
-  private JwtHelper jwtHelper;
+  private JwtSecurityContextUtils jwtSecurityContextUtils;
   @Mock
   private CephService excerptCephService;
 
   @BeforeEach
   void beforeEach() {
     instance =
-        new ExcerptRetrievingService(recordRepository, jwtHelper, excerptCephService, BUCKET_NAME);
+        new ExcerptRetrievingService(recordRepository, jwtSecurityContextUtils, excerptCephService, BUCKET_NAME);
   }
 
   @Test
@@ -71,10 +69,10 @@ class ExcerptRetrievingServiceTest {
 
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
     when(excerptCephService.get(any(), any())).thenReturn(Optional.empty());
-    when(jwtHelper.getKeycloakId(any())).thenReturn("stubId");
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of("stubId"));
 
     assertThrows(ExcerptNotFoundException.class,
-            () -> instance.getExcerpt(ID, securityContext()));
+            () -> instance.getExcerpt(ID));
   }
 
   @Test
@@ -83,10 +81,10 @@ class ExcerptRetrievingServiceTest {
     record.setKeycloakId("incorrectId");
 
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
-    when(jwtHelper.getKeycloakId(any())).thenReturn("stubId");
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of("stubId"));
 
     assertThrows(InvalidKeycloakIdException.class,
-            () -> instance.getExcerpt(ID, securityContext()));
+            () -> instance.getExcerpt(ID));
   }
 
   @Test
@@ -95,15 +93,15 @@ class ExcerptRetrievingServiceTest {
     record.setKeycloakId("stubId");
 
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
-    when(jwtHelper.getKeycloakId(any())).thenReturn("stubId");
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of("stubId"));
 
     assertThrows(ExcerptNotFoundException.class,
-            () -> instance.getExcerpt(ID, securityContext()));
+            () -> instance.getExcerpt(ID));
   }
 
   @Test
   void failWhenNoRecordFound() {
-    assertThrows(ExcerptNotFoundException.class, () -> instance.getExcerpt(ID, any()));
+    assertThrows(ExcerptNotFoundException.class, () -> instance.getExcerpt(ID));
   }
 
   @Test
@@ -112,12 +110,12 @@ class ExcerptRetrievingServiceTest {
     record.setKeycloakId("stubId");
     record.setExcerptKey("ceph-key");
 
-    when(jwtHelper.getKeycloakId(any())).thenReturn("stubId");
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of("stubId"));
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
     when(excerptCephService.get(any(), any())).thenReturn(Optional.empty());
 
     assertThrows(ExcerptNotFoundException.class,
-            () -> instance.getExcerpt(ID, securityContext()));
+            () -> instance.getExcerpt(ID));
   }
 
   @Test
@@ -127,7 +125,7 @@ class ExcerptRetrievingServiceTest {
     record.setExcerptKey("ceph-key");
     record.setExcerptType("type");
 
-    when(jwtHelper.getKeycloakId(any())).thenReturn("stubId");
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of("stubId"));
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
     var cephServiceResponse = CephObject.builder()
             .content(new ByteArrayInputStream("test".getBytes()))
@@ -136,15 +134,21 @@ class ExcerptRetrievingServiceTest {
     when(excerptCephService.get(any(), any())).thenReturn(
             Optional.of(cephServiceResponse));
 
-    var actualExcerptResponse = instance.getExcerpt(ID, securityContext());
+    var actualExcerptResponse = instance.getExcerpt(ID);
 
     assertThat(actualExcerptResponse.getCephObject()).isEqualTo(cephServiceResponse);
     assertThat(actualExcerptResponse.getExcerptType()).isEqualTo("type");
   }
 
-  private SecurityContext securityContext() {
-    var context = new SecurityContext();
-    context.setAccessToken(TOKEN);
-    return context;
+  @Test
+  void failWhenKeycloakIdNotPresent() {
+    var record = new ExcerptRecord();
+    record.setKeycloakId("stubId");
+
+    when(recordRepository.findById(any())).thenReturn(Optional.of(record));
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.empty());
+
+    assertThrows(InvalidKeycloakIdException.class,
+            () -> instance.getExcerpt(ID));
   }
 }

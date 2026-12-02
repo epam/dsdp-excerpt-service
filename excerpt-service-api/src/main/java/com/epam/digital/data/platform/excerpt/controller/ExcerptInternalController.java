@@ -1,8 +1,9 @@
 package com.epam.digital.data.platform.excerpt.controller;
 
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptTemplateRepository;
-import com.epam.digital.data.platform.excerpt.dao.ExcerptTemplate;
+import com.epam.digital.data.platform.excerpt.mapper.ExcerptTemplateMapper;
 import com.epam.digital.data.platform.excerpt.model.DetailedErrorResponse;
+import com.epam.digital.data.platform.excerpt.model.ExcerptTemplateDto;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,10 +28,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @RequestMapping("/internal-api/excerpts")
 public class ExcerptInternalController {
 
-  ExcerptTemplateRepository repository;
+  private final ExcerptTemplateRepository repository;
+  private final ExcerptTemplateMapper mapper;
 
-  public ExcerptInternalController(ExcerptTemplateRepository repository) {
+  public ExcerptInternalController(ExcerptTemplateRepository repository,
+      ExcerptTemplateMapper mapper) {
     this.repository = repository;
+    this.mapper = mapper;
   }
 
   @Operation(
@@ -56,7 +60,7 @@ public class ExcerptInternalController {
               responseCode = "200",
               description = "Excerpt template found",
               content = @Content(mediaType = "application/json",
-                  schema = @Schema(implementation = ExcerptTemplate.class))
+                  schema = @Schema(implementation = ExcerptTemplateDto.class))
           ),
           @ApiResponse(
               responseCode = "404",
@@ -71,8 +75,9 @@ public class ExcerptInternalController {
       }
   )
   @GetMapping("/{excerptTemplateId}")
-  public ResponseEntity<ExcerptTemplate> getExcerption(@PathVariable("excerptTemplateId") UUID id) {
+  public ResponseEntity<ExcerptTemplateDto> getExcerption(@PathVariable("excerptTemplateId") UUID id) {
     return repository.findById(id)
+        .map(mapper::toDto)
         .map(ResponseEntity::ok)
         .orElse(ResponseEntity.notFound().build());
   }
@@ -93,7 +98,7 @@ public class ExcerptInternalController {
               responseCode = "201",
               description = "Excerpt template saved",
               content = @Content(mediaType = "application/json",
-                  schema = @Schema(implementation = ExcerptTemplate.class))
+                  schema = @Schema(implementation = ExcerptTemplateDto.class))
           ),
           @ApiResponse(
               responseCode = "401",
@@ -104,9 +109,9 @@ public class ExcerptInternalController {
       }
   )
   @PostMapping
-  public ResponseEntity<ExcerptTemplate> saveExcerption(@RequestBody ExcerptTemplate excerptTemplate) {
-    ExcerptTemplate saved = repository.save(excerptTemplate);
-    return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+  public ResponseEntity<ExcerptTemplateDto> saveExcerption(@RequestBody ExcerptTemplateDto request) {
+    var saved = repository.save(mapper.toEntity(request));
+    return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toDto(saved));
   }
 
   @Operation(

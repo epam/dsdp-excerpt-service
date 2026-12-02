@@ -1,3 +1,9 @@
+{{- define "excerpt-service-api.certificate.kafkaSecretName" -}}
+{{- printf "%s-client-tls-kafka" (include "excerpt-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+{{- define "excerpt-service-api.certificate.postgresSecretName" -}}
+{{- printf "%s-client-tls-postgres" (include "excerpt-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
 stop{{- define "excerpt-service-api.name" }}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
@@ -44,12 +50,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.admin }}
 {{- end }}
 
+{{- define "issuer.officer-portal" -}}
+{{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal -}}
+{{- end }}
+
 {{- define "jwksUri.mygov-biz" }}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") .Values.keycloak.certificatesEndpoint }}
 {{- end }}
 
 {{- define "jwksUri.admin" }}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.admin .Values.keycloak.certificatesEndpoint }}
+{{- end }}
+
+{{- define "jwksUri.officer-portal" -}}
+{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal .Values.keycloak.certificatesEndpoint -}}
 {{- end }}
 
 {{- define "excerpt-service-api.istioResources" }}
@@ -86,4 +100,7 @@ sidecar.istio.io/proxyMemory: {{ .Values.istio.sidecar.resources.requests.memory
 {{- $releaseNameSpace := .Release.Namespace | replace "-" "_" }}
 {{- printf "%s_%s_%s" $clusterName $releaseNameSpace .Values.postgres.database }}
 {{- end }}
+{{- end }}
+{{- define "excerpt-service-api.certificate.rabbitmqSecretName" -}}
+{{- printf "%s-client-tls-rabbitmq" (include "excerpt-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
 {{- end }}

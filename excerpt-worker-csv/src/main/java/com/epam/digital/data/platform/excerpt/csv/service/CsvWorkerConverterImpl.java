@@ -19,13 +19,13 @@ package com.epam.digital.data.platform.excerpt.csv.service;
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.FAILED;
 
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.csv.CsvMapper;
-import com.fasterxml.jackson.dataformat.csv.CsvSchema;
-import com.fasterxml.jackson.dataformat.csv.CsvSchema.Builder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.dataformat.csv.CsvSchema;
+import tools.jackson.dataformat.csv.CsvSchema.Builder;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -41,36 +41,36 @@ public class CsvWorkerConverterImpl implements CsvWorkerConverter {
   private static final String LINE_SEPARATOR = "\r\n";
 
   private final Logger log = LoggerFactory.getLogger(CsvWorkerConverterImpl.class);
-  private final ObjectMapper objectMapper;
+  private final JsonMapper jsonMapper;
   private final CsvMapper csvMapper;
 
-  public CsvWorkerConverterImpl(ObjectMapper objectMapper, CsvMapper csvMapper) {
-    this.objectMapper = objectMapper;
+  public CsvWorkerConverterImpl(JsonMapper jsonMapper, CsvMapper csvMapper) {
+    this.jsonMapper = jsonMapper;
     this.csvMapper = csvMapper;
   }
 
   @Override
   public byte[] convert(Map<String, Object> object, String template) {
     try {
-      return convert(objectMapper.writeValueAsString(object), template);
-    } catch (JsonProcessingException e) {
+      return convert(jsonMapper.writeValueAsString(object), template);
+    } catch (JacksonException e) {
       throw new ExcerptProcessingException(FAILED, "Cannot convert data to Json format", e);
     }
   }
 
   private byte[] convert(String jsonData, String template) {
     try {
-      var jsonTree = objectMapper.readTree(jsonData);
+      var jsonTree = jsonMapper.readTree(jsonData);
       validateInputData(jsonTree);
 
-      JsonNode array = jsonTree.elements().next();
-      JsonNode firstObject = array.elements().next();
+      JsonNode array = jsonTree.iterator().next();
+      JsonNode firstObject = array.iterator().next();
 
       Builder csvSchemaBuilder = CsvSchema.builder()
           .setLineSeparator(LINE_SEPARATOR)
           .setUseHeader(true);
 
-      firstObject.fieldNames().forEachRemaining(csvSchemaBuilder::addColumn);
+      firstObject.propertyNames().forEach(csvSchemaBuilder::addColumn);
       CsvSchema csvSchema = csvSchemaBuilder.build();
 
       var csvDocument = csvMapper.writerFor(JsonNode.class)
@@ -84,7 +84,7 @@ public class CsvWorkerConverterImpl implements CsvWorkerConverter {
       result.writeBytes(csvDocument.getBytes(StandardCharsets.UTF_8));
       return result.toByteArray();
 
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new ExcerptProcessingException(FAILED, "Cannot parse string to Json nodes", e);
     } catch (ExcerptProcessingException e) {
       throw e;
@@ -103,7 +103,7 @@ public class CsvWorkerConverterImpl implements CsvWorkerConverter {
   }
 
   private void validateInputData(JsonNode jsonTree) {
-    Iterator<JsonNode> elementsIterator = jsonTree.elements();
+    Iterator<JsonNode> elementsIterator = jsonTree.iterator();
     if (!elementsIterator.hasNext()) {
       throw new ExcerptProcessingException(FAILED, "Input data does not contain any array");
     }
@@ -118,7 +118,7 @@ public class CsvWorkerConverterImpl implements CsvWorkerConverter {
 
   private Map<String, String> getHeadersFromTemplate(String template) {
     try {
-      return objectMapper.readValue(template, new TypeReference<HashMap<String, String>>() {
+      return jsonMapper.readValue(template, new TypeReference<HashMap<String, String>>() {
       });
     } catch (Exception e) {
       log.error("Cannot convert Json to Map<String, String>", e);

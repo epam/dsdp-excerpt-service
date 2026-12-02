@@ -1,5 +1,5 @@
 /*
- * Copyright 2022 EPAM Systems.
+ * Copyright 2026 EPAM Systems.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.epam.digital.data.platform.excerpt.csv.service;
+package com.epam.digital.data.platform.excerpt.core.service;
 
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.COMPLETED;
 import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus.FAILED;
@@ -22,7 +22,6 @@ import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStat
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepositoryFacade;
 import com.epam.digital.data.platform.integration.ceph.service.CephService;
-import java.io.ByteArrayInputStream;
 import java.util.Collections;
 import java.util.UUID;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -32,16 +31,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
-public class CsvWorkerStorageService {
+public class WorkerStorageService {
 
   static final String CEPH_OBJECT_CONTENT_TYPE = "application/octet-stream";
 
-  private final Logger log = LoggerFactory.getLogger(CsvWorkerStorageService.class);
+  private final Logger log = LoggerFactory.getLogger(WorkerStorageService.class);
   private final ExcerptRecordRepositoryFacade recordFacade;
   private final CephService excerptCephService;
   private final String excerptFileBucket;
 
-  public CsvWorkerStorageService(
+  public WorkerStorageService(
       ExcerptRecordRepositoryFacade recordFacade,
       CephService excerptCephService,
       @Value("${file-excerpt-ceph.bucket}") String excerptFileBucket) {
@@ -62,7 +61,7 @@ public class CsvWorkerStorageService {
     try {
       excerptCephService.put(
           excerptFileBucket, cephKey, CEPH_OBJECT_CONTENT_TYPE, Collections.emptyMap(),
-          new ByteArrayInputStream(bytes));
+          bytes);
     } catch (Exception e) {
       throw new ExcerptProcessingException(FAILED, "Failed saving file to ceph", e);
     }

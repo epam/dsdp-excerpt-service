@@ -20,7 +20,7 @@ import com.epam.digital.data.platform.dgtldcmnt.client.DigitalDocumentServiceV1A
 import com.epam.digital.data.platform.dgtldcmnt.multipart.ByteArrayMultipartFile;
 import com.epam.digital.data.platform.dso.api.dto.SignFileRequestDto;
 import com.epam.digital.data.platform.dso.api.dto.SignFileResponseDto;
-import com.epam.digital.data.platform.dso.client.DigitalSignatureFileRestClient;
+import com.epam.digital.data.platform.dso.client.DigitalSignatureFileClient;
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.epam.digital.data.platform.excerpt.core.model.ExcerptWorkerEventDto;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
@@ -30,6 +30,7 @@ import com.epam.digital.data.platform.excerpt.dao.ExcerptRecord;
 import com.epam.digital.data.platform.integration.ceph.model.CephObject;
 import com.epam.digital.data.platform.integration.ceph.service.CephService;
 import com.epam.digital.data.platform.integration.idm.service.IdmService;
+import com.epam.digital.data.platform.starter.security.csrf.CsrfUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -38,7 +39,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -61,11 +61,15 @@ public class PdfWorkerExcerptService {
   private final PdfWorkerHtmlRenderer pdfWorkerHtmlRenderer;
   private final PdfRenderer pdfRenderer;
   private final CephService excerptCephService;
-  private final DigitalSignatureFileRestClient digitalSignatureFileRestClient;
+  private final Optional<DigitalSignatureFileClient> digitalSignatureFileClient;
   private final DigitalDocumentServiceV1AlphaRestClient digitalDocumentServiceV1AlphaRestClient;
   private final IdmService idmService;
+  @Value("${data-platform.signature.enabled}")
+  private final boolean isDigitalSignatureEnabled;
   @Value("${file-excerpt-ceph.bucket}")
   private final String bucket;
+  @Value("${CSRF_SECRET}")
+  private final String csrfSecret;
 
   public void generateExcerpt(ExcerptWorkerEventDto event) {
     try {
@@ -85,24 +89,24 @@ public class PdfWorkerExcerptService {
     }
   }
 
-  public String generateFile(ExcerptWorkerEventDto event) {
+  public String generateFile(ExcerptWorkerEventDto event, String rootApplicationId) {
     var pdf = generatePdf(event);
 
-    var fileId = savePdfToDigitalDocumentService(pdf);
+    var fileId = savePdfToDigitalDocumentService(pdf, rootApplicationId);
     log.info("File generated with id {}", fileId);
     return fileId;
   }
 
   private byte[] generatePdf(ExcerptWorkerEventDto event) {
-    log.info("Generating excerpt {}", event.getRecordId());
+    log.debug("Generating excerpt {}", event.getRecordId());
     var excerptTemplate = excerptTemplateRepository
         .findFirstByTemplateName(event.getExcerptType())
         .orElseThrow(() -> new ExcerptProcessingException(FAILED, "Excerpt template not found"));
 
-    log.info("Generating HTML for excerpt {}", event.getRecordId());
+    log.debug("Generating HTML for excerpt {}", event.getRecordId());
     var html = pdfWorkerHtmlRenderer.render(excerptTemplate, event.getExcerptInputData());
 
-    log.info("Generating PDF for excerpt {}", event.getRecordId());
+    log.debug("Generating PDF for excerpt {}", event.getRecordId());
     return pdfRenderer.render(html);
   }
 
@@ -111,40 +115,81 @@ public class PdfWorkerExcerptService {
 
     saveFileToCeph(cephKey, bytes);
 
-    String checksum = DigestUtils.sha256Hex(bytes);
+    var shouldSign = event.isRequiresSystemSignature() && isDigitalSignatureEnabled;
+    String checksum = shouldSign ? signFileAndGetChecksum(cephKey) : DigestUtils.sha256Hex(bytes);
 
     updateExcerpt(event.getRecordId(), cephKey, checksum);
   }
 
-  private String savePdfToDigitalDocumentService(byte[] bytes) {
+  private String savePdfToDigitalDocumentService(byte[] bytes, String rootApplicationId) {
     var file = ByteArrayMultipartFile.builder()
         .contentType(MediaType.APPLICATION_PDF_VALUE)
         .bytes(bytes)
         .originalFilename(GENERATED_PDF_FILE_NAME)
         .build();
 
-    var headers = new HttpHeaders();
-    String requestXsrfToken = UUID.randomUUID().toString();
-    headers.add(Header.X_XSRF_TOKEN.getHeaderName(), requestXsrfToken);
-    headers.add(HttpHeaders.COOKIE, String.format("%s=%s", "XSRF-TOKEN", requestXsrfToken));
-    headers.add(Header.X_ACCESS_TOKEN.getHeaderName(), idmService.getClientAccessToken());
+    String requestXsrfToken = CsrfUtil.generateCsrf(csrfSecret);
+    var headers = new java.util.HashMap<String, String>();
+    headers.put(Header.X_XSRF_TOKEN.getHeaderName(), requestXsrfToken);
+    headers.put(HttpHeaders.COOKIE, String.format("%s=%s", "XSRF-TOKEN", requestXsrfToken));
+    headers.put(Header.X_ACCESS_TOKEN.getHeaderName(), idmService.getClientAccessToken());
 
     return digitalDocumentServiceV1AlphaRestClient.upload(
-        file, GENERATED_PDF_FILE_NAME, headers).getId();
+        file, GENERATED_PDF_FILE_NAME, headers, rootApplicationId).getId();
   }
 
   private void saveFileToCeph(String cephKey, byte[] bytes) {
-    log.info("Storing Excerpt to Ceph. Key: {}", cephKey);
+    log.debug("Storing Excerpt to Ceph. Key: {}", cephKey);
     try {
       excerptCephService.put(
-          bucket, cephKey, EXCERPT_CONTENT_TYPE, Collections.emptyMap(), new ByteArrayInputStream(bytes));
+          bucket, cephKey, EXCERPT_CONTENT_TYPE, Collections.emptyMap(), bytes);
     } catch (RuntimeException e) {
       throw new ExcerptProcessingException(FAILED, "Failed saving file to ceph", e);
     }
   }
 
+  private String signFileAndGetChecksum(String cephKey) {
+    log.debug("Signing Excerpt. Key: {}", cephKey);
+    SignFileResponseDto signExcerptResponse;
+    try {
+      signExcerptResponse = digitalSignatureFileClient.get().sign(null, new SignFileRequestDto(cephKey));
+    } catch (RuntimeException e) {
+      throw new ExcerptProcessingException(FAILED, "Excerpt signing failed. Key: " + cephKey, e);
+    }
+
+    if (signExcerptResponse.isSigned()) {
+      return getSignedChecksum(cephKey);
+    } else {
+      throw new ExcerptProcessingException(FAILED, "Excerpt signing failed. Key: " + cephKey);
+    }
+  }
+
+  private String getSignedChecksum(String cephKey) {
+    Optional<CephObject> cephObject;
+    try {
+      cephObject = excerptCephService.get(bucket, cephKey);
+    } catch (RuntimeException e) {
+      throw new ExcerptProcessingException(FAILED,
+          "Failed retrieving ceph object by key: " + cephKey, e);
+    }
+
+    var signedExcerptContentStream =
+        cephObject
+            .orElseThrow(
+                () ->
+                    new ExcerptProcessingException(
+                        FAILED, "Signed excerpt was not found in ceph. Key: " + cephKey))
+            .getContent();
+
+    try {
+      return DigestUtils.sha256Hex(signedExcerptContentStream);
+    } catch (IOException e) {
+      throw new ExcerptProcessingException(FAILED, "Failed reading excerpt content from stream", e);
+    }
+  }
+
   private void updateExcerpt(UUID recordId, String cephKey, String checksum) {
-    log.info("Updating excerpt record. RecordId: {}. CephKey: {}. Checksum: {}",
+    log.debug("Updating excerpt record. RecordId: {}. CephKey: {}. Checksum: {}",
         recordId, cephKey, checksum);
     var excerptRecord = getRecordById(recordId);
     excerptRecord.setStatus(COMPLETED);
@@ -153,7 +198,7 @@ public class PdfWorkerExcerptService {
 
     excerptRecord.setUpdatedAt(LocalDateTime.now());
     excerptRecordRepository.save(excerptRecord);
-    log.info("Excerpt record updated");
+    log.debug("Excerpt record updated");
   }
 
   private ExcerptRecord getRecordById(UUID id) {

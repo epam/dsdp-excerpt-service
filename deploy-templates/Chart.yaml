@@ -5,9 +5,9 @@ version: 1.0.0
 appVersion: 1.0.1
 type: application
 sources:
-    - https://github.com
+  - https://github.com/epam/dsdp-excerpt-service
 maintainers:
-    - name: OSD-DDM
+  - name: DEV Team
 keywords:
-    - Java
-home: https://www.epam.com
+  - Java
+home: https://github.com/epam/dsdp-excerpt-service

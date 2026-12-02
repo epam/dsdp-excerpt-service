@@ -4,6 +4,8 @@ spring:
       ddl-auto: update
 
 data-platform:
+  signature:
+    enabled: false
   kafka:
     bootstrap: localhost:9092
     consumer:
@@ -25,7 +27,8 @@ audit:
   kafka:
     bootstrap: localhost:9092
     topic: audit-events
-    schema-registry-url: http://localhost:8081
+    schema-registry:
+      url: http://localhost:8081
     ssl:
       enabled: false
 
@@ -40,4 +43,5 @@ excerpt-templates-ceph:
   access-key: access-key
   secret-key: secret-key
   bucket: bucket 
-  
+
+CSRF_SECRET: test-secret

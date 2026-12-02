@@ -32,9 +32,8 @@ import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStat
 
 @ActiveProfiles("test")
 @SpringBootTest
-@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY)
-@EmbeddedKafka(partitions = 1, brokerProperties = {"listeners=PLAINTEXT://localhost:9092",
-        "port=9092"}, bootstrapServersProperty = "data-platform.kafka.bootstrap")
+@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.EMBEDDED)
+@EmbeddedKafka(partitions = 1, bootstrapServersProperty = "data-platform.kafka.bootstrap")
 public abstract class BaseIT {
 
   @Autowired

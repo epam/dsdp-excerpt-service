@@ -1,26 +1,19 @@
-FROM  amazoncorretto:17-al2023 AS builder
-WORKDIR /application
-ARG JAR_FILE=excerpt-service-api/target/excerpt-service-api-*.jar
-COPY ${JAR_FILE} application.jar
-RUN java -Djarmode=layertools -jar application.jar extract
+FROM  amazoncorretto:21-al2023-headless@sha256:5085e890043da2b63af83b0fa7259b90e6687f867db2deed628f1b68c798cadb
 
-FROM amazoncorretto:17-al2023
+ARG AL2023_RELEASE=2023.12.20261117
+
 ENV USER_UID=1001 \
     USER_NAME=excerpt-service-api
 
 #hadolint ignore=DL3041
-RUN dnf update -y --security \
-    && dnf install -y shadow-utils \
+RUN dnf --releasever="${AL2023_RELEASE}" upgrade -y \
+    && dnf --releasever="${AL2023_RELEASE}" install -y shadow-utils \
     && groupadd --gid ${USER_UID} ${USER_NAME} \
     && useradd --uid ${USER_UID} --gid ${USER_NAME} --shell /sbin/nologin --no-create-home ${USER_NAME} \
     && dnf remove -y shadow-utils \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
-WORKDIR /application
-COPY --from=builder application/dependencies/ ./
-COPY --from=builder application/spring-boot-loader/ ./
-COPY --from=builder application/snapshot-dependencies/ ./
-COPY --from=builder application/application/ ./
+COPY excerpt-service-api/target/excerpt-service-api-*.jar /app.jar
 USER ${USER_NAME}
-ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS} org.springframework.boot.loader.launch.JarLauncher ${0} ${@}"]
+ENTRYPOINT ["/bin/sh", "-c", "java $JAVA_OPTS -jar /app.jar"]

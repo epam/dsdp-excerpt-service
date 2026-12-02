@@ -24,14 +24,11 @@ import freemarker.template.Template;
 import freemarker.template.TemplateException;
 import java.io.IOException;
 import java.io.StringWriter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class DocxWorkerFreemarkerDocxWorkerRenderer implements DocxWorkerRenderer {
 
-  private final Logger log = LoggerFactory.getLogger(DocxWorkerFreemarkerDocxWorkerRenderer.class);
   private final Configuration freemarkerConfig;
 
   public DocxWorkerFreemarkerDocxWorkerRenderer(Configuration freemarkerConfig) {
@@ -60,16 +57,13 @@ public class DocxWorkerFreemarkerDocxWorkerRenderer implements DocxWorkerRendere
       template.process(jsonData, result);
       return result.toString();
     } catch (TemplateException e) {
-      log.error("Template to xml conversion fails", e);
-      throw new ExcerptProcessingException(FAILED, "Template to xml conversion fails");
+      throw new ExcerptProcessingException(FAILED, "Template to xml conversion fails", e);
     } catch (IOException e) {
-      log.error("IOException occurred while processing the template", e);
       throw new ExcerptProcessingException(FAILED,
-          "IOException occurred while processing the template");
+          "IOException occurred while processing the template", e);
     } catch (Exception e) {
-      log.error("An unexpected error occurred while processing the template", e);
       throw new ExcerptProcessingException(FAILED,
-          "An unexpected error occurred while processing the template");
+          "An unexpected error occurred while processing the template", e);
     }
   }
 }

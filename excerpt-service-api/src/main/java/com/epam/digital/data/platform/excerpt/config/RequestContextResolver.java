@@ -48,6 +48,8 @@ public class RequestContextResolver implements HandlerMethodArgumentResolver {
 
     context.setSourceBusinessActivity(
         webRequest.getHeader(Header.X_SOURCE_BUSINESS_ACTIVITY.getHeaderName()));
+    context.setProcessInstanceId(
+        webRequest.getHeader(Header.X_SOURCE_ROOT_BUSINESS_PROCESS_INSTANCE_ID.getHeaderName()));
 
     return context;
   }

@@ -17,14 +17,14 @@
 package com.epam.digital.data.platform.excerpt.pdf.config;
 
 import com.epam.digital.data.platform.dgtldcmnt.client.DigitalDocumentServiceV1AlphaRestClient;
-import com.epam.digital.data.platform.dso.client.DigitalSignatureFileRestClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Configuration;
 
 @EnableFeignClients(clients = {
-    DigitalSignatureFileRestClient.class,
     DigitalDocumentServiceV1AlphaRestClient.class
 })
 @Configuration
 public class PdfWorkerRestClientConfig {
+
 }
+

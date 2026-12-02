@@ -16,9 +16,9 @@
 
 package com.epam.digital.data.platform.excerpt.pdf.config;
 
-import com.epam.digital.data.platform.storage.form.model.ApplicationContextType;
-import com.epam.digital.data.platform.storage.form.repository.ApplicationContextRepository;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.storage.context.model.ApplicationContextType;
+import com.epam.digital.data.platform.storage.context.repository.ApplicationContextRepository;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;

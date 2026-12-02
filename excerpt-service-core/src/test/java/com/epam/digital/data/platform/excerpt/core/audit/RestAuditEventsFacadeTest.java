@@ -24,7 +24,7 @@ import com.epam.digital.data.platform.starter.audit.model.AuditUserInfo;
 import com.epam.digital.data.platform.starter.audit.model.EventType;
 import com.epam.digital.data.platform.starter.audit.service.AuditService;
 import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -47,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {TokenParser.class, ObjectMapper.class})
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+@ContextConfiguration(classes = {TokenParser.class, JsonMapper.class})
 class RestAuditEventsFacadeTest {
 
   private static final String APP_NAME = "application";
@@ -66,6 +67,7 @@ class RestAuditEventsFacadeTest {
   private static final String USER_DRFO = "1010101014";
   private static final String USER_KEYCLOAK_ID = "496fd2fd-3497-4391-9ead-41410522d06f";
   private static final String USER_NAME = "Сидоренко Василь Леонідович";
+  private static final String PREFERRED_USERNAME = "automation_user";
   private static final String RESULT = "RESULT";
 
   private static final LocalDateTime CURR_TIME = LocalDateTime.of(2021, 4, 1, 11, 50);
@@ -200,6 +202,9 @@ class RestAuditEventsFacadeTest {
   }
 
   private AuditUserInfo createUserInfo() {
-    return new AuditUserInfo(USER_NAME, USER_KEYCLOAK_ID, USER_DRFO);
+    return AuditUserInfo.AuditUserInfoBuilder.anAuditUserInfo()
+            .userKeycloakId(USER_KEYCLOAK_ID)
+            .userName(PREFERRED_USERNAME)
+            .build();
   }
 }

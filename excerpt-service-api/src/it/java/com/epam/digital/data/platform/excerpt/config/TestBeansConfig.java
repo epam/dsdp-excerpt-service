@@ -49,6 +49,7 @@ public class TestBeansConfig {
   public ExcerptRecordRepository testRecordRepository() {
     return Mockito.mock(ExcerptRecordRepository.class);
   }
+  
   @Bean
   @Profile("test-app")
   public ExcerptTemplateRepository testTemplateRepository() {

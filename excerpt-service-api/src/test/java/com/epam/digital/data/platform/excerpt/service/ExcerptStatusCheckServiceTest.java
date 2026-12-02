@@ -18,13 +18,17 @@ package com.epam.digital.data.platform.excerpt.service;
 
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
 import com.epam.digital.data.platform.excerpt.exception.ExcerptNotFoundException;
+import com.epam.digital.data.platform.excerpt.exception.InvalidKeycloakIdException;
 import com.epam.digital.data.platform.excerpt.dao.ExcerptRecord;
 import com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStatus;
+import com.epam.digital.data.platform.starter.security.dto.JwtClaimsDto;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -39,15 +43,21 @@ import static org.mockito.Mockito.when;
 class ExcerptStatusCheckServiceTest {
 
   private static final UUID ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+  private static final String OWNER_KEYCLOAK_ID = "owner-keycloak-id";
+  private static final String OTHER_KEYCLOAK_ID = "other-keycloak-id";
+  private static final String SYSTEM_USER_CLIENT_ID = "system-user";
 
   private ExcerptStatusCheckService instance;
 
   @Mock
   private ExcerptRecordRepository recordRepository;
+  @Mock
+  private JwtSecurityContextUtils jwtSecurityContextUtils;
 
   @BeforeEach
   void beforeEach() {
-    instance = new ExcerptStatusCheckService(recordRepository);
+    instance = new ExcerptStatusCheckService(recordRepository, jwtSecurityContextUtils);
+    ReflectionTestUtils.setField(instance, "systemUserClientId", SYSTEM_USER_CLIENT_ID);
   }
 
   @Test
@@ -56,10 +66,11 @@ class ExcerptStatusCheckServiceTest {
   }
 
   @Test
-  void returnStatus() {
+  void returnStatusWhenOwner() {
     var expectedStatus = FAILED;
     var expectedDetails = "some details";
-    setupStatusFound(expectedStatus, expectedDetails);
+    setupStatusFound(expectedStatus, expectedDetails, OWNER_KEYCLOAK_ID);
+    setupUserClaims(OWNER_KEYCLOAK_ID, "mygov-biz-portal");
 
     var status = instance.getStatus(ID);
 
@@ -67,10 +78,45 @@ class ExcerptStatusCheckServiceTest {
     assertThat(status.getStatusDetails()).isEqualTo(expectedDetails);
   }
 
-  private void setupStatusFound(ExcerptProcessingStatus status, String details) {
+  @Test
+  void returnStatusWhenSystemUser() {
+    var expectedStatus = FAILED;
+    var expectedDetails = "some details";
+    setupStatusFound(expectedStatus, expectedDetails, OWNER_KEYCLOAK_ID);
+    setupSystemClaims(SYSTEM_USER_CLIENT_ID);
+
+    var status = instance.getStatus(ID);
+
+    assertThat(status.getStatus()).isEqualTo(expectedStatus);
+    assertThat(status.getStatusDetails()).isEqualTo(expectedDetails);
+  }
+
+  @Test
+  void failWhenNotOwnerAndNotSystem() {
+    setupStatusFound(FAILED, "details", OWNER_KEYCLOAK_ID);
+    setupUserClaims(OTHER_KEYCLOAK_ID, "mygov-biz-portal");
+
+    assertThrows(InvalidKeycloakIdException.class, () -> instance.getStatus(ID));
+  }
+
+  private void setupStatusFound(ExcerptProcessingStatus status, String details, String keycloakId) {
     var record = new ExcerptRecord();
     record.setStatus(status);
     record.setStatusDetails(details);
+    record.setKeycloakId(keycloakId);
     when(recordRepository.findById(any())).thenReturn(Optional.of(record));
+  }
+
+  private void setupUserClaims(String keycloakId, String issuedFor) {
+    var claims = new JwtClaimsDto();
+    claims.issuedFor(issuedFor);
+    when(jwtSecurityContextUtils.getJwtClaimsDto()).thenReturn(Optional.of(claims));
+    when(jwtSecurityContextUtils.getKeycloakUserId()).thenReturn(Optional.of(keycloakId));
+  }
+
+  private void setupSystemClaims(String issuedFor) {
+    var claims = new JwtClaimsDto();
+    claims.issuedFor(issuedFor);
+    when(jwtSecurityContextUtils.getJwtClaimsDto()).thenReturn(Optional.of(claims));
   }
 }

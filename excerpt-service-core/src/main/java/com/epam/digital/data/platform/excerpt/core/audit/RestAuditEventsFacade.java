@@ -99,9 +99,8 @@ public class RestAuditEventsFacade extends AbstractAuditFacade {
 
     var jwtClaimsDto = tokenParser.parseClaims(jwt);
     var userInfo = AuditUserInfo.AuditUserInfoBuilder.anAuditUserInfo()
-            .userName(jwtClaimsDto.getFullName())
             .userKeycloakId(jwtClaimsDto.getSubject())
-            .userDrfo(jwtClaimsDto.getDrfo())
+            .userName(jwtClaimsDto.getPreferredUsername())
             .build();
     event.setUserInfo(userInfo);
   }

@@ -43,7 +43,7 @@ import com.epam.digital.data.platform.integration.ceph.model.CephObject;
 import com.epam.digital.data.platform.integration.ceph.model.CephObjectMetadata;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -62,11 +62,11 @@ class ExcerptControllerTest {
   @Autowired
   MockMvc mockMvc;
 
-  @MockBean
+  @MockitoBean
   ExcerptGenerationService excerptGenerationService;
-  @MockBean
+  @MockitoBean
   ExcerptRetrievingService excerptRetrievingService;
-  @MockBean
+  @MockitoBean
   ExcerptStatusCheckService excerptStatusCheckService;
 
   @Test
@@ -114,7 +114,7 @@ class ExcerptControllerTest {
                     .userMetadata(Collections.singletonMap("templateType", "type"))
                     .build())
             .build();
-    when(excerptRetrievingService.getExcerpt(any(), any()))
+    when(excerptRetrievingService.getExcerpt(any()))
         .thenReturn(new CephObjectWrapper(excerpt, "type"));
 
     mockMvc.perform(get(BASE_URL + "/{id}", ID))

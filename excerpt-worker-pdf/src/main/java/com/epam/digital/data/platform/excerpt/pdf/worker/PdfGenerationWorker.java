@@ -18,23 +18,23 @@ package com.epam.digital.data.platform.excerpt.pdf.worker;
 
 import com.epam.digital.data.platform.excerpt.core.model.ExcerptWorkerEventDto;
 import com.epam.digital.data.platform.excerpt.pdf.service.PdfWorkerExcerptService;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
-import com.epam.digital.data.platform.taskworker.async.AbstractAsyncExternalTaskHandler;
-import com.epam.digital.data.platform.taskworker.config.TaskExecutorProperties;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
+import com.epam.digital.data.platform.taskworker.handler.AbstractExternalTaskHandler;
 import io.micrometer.common.util.StringUtils;
 import io.micrometer.observation.ObservationRegistry;
 import org.camunda.bpm.client.spring.annotation.ExternalTaskSubscription;
 import org.camunda.bpm.client.task.ExternalTask;
 import org.camunda.bpm.client.task.ExternalTaskService;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Component
 @ExternalTaskSubscription("file-generation-topic")
-public class PdfGenerationWorker extends AbstractAsyncExternalTaskHandler {
+public class PdfGenerationWorker extends AbstractExternalTaskHandler {
 
   private static final String TEMPLATE_NAME_VARIABLE = "fileTemplate";
   private static final String FILE_DATA_VARIABLE = "fileData";
@@ -46,9 +46,8 @@ public class PdfGenerationWorker extends AbstractAsyncExternalTaskHandler {
   protected PdfGenerationWorker(
       ApplicationContextService applicationContextService,
       ObservationRegistry observationRegistry,
-      TaskExecutorProperties properties,
       PdfWorkerExcerptService pdfWorkerExcerptService) {
-    super(applicationContextService, observationRegistry, properties);
+    super(applicationContextService, observationRegistry);
     this.pdfWorkerExcerptService = pdfWorkerExcerptService;
   }
 
@@ -70,8 +69,13 @@ public class PdfGenerationWorker extends AbstractAsyncExternalTaskHandler {
         .excerptType(localizedTemplateName)
         .build();
 
-    var fileId = pdfWorkerExcerptService.generateFile(eventDto);
+    var fileId = pdfWorkerExcerptService.generateFile(eventDto, getProcessInstanceId(externalTask));
 
     return Map.of(FILE_ID_VARIABLE, fileId);
+  }
+
+  private static String getProcessInstanceId(ExternalTask externalTask) {
+    String rootProcessInstanceId = externalTask.getVariable("rootProcessInstanceId");
+    return Objects.requireNonNullElse(rootProcessInstanceId, externalTask.getProcessInstanceId());
   }
 }

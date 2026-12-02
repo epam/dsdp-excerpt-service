@@ -14,14 +14,22 @@
  * limitations under the License.
  */
 
-package com.epam.digital.data.platform.excerpt.config;
+package com.epam.digital.data.platform.excerpt.exception;
 
-import com.epam.digital.data.platform.dso.client.DigitalSealRestClient;
-import org.springframework.cloud.openfeign.EnableFeignClients;
-import org.springframework.context.annotation.Configuration;
+import java.util.List;
+import java.util.Objects;
 
-@Configuration
-@EnableFeignClients(clients = {DigitalSealRestClient.class})
-public class RestClientConfig {
+public class MandatoryHeaderMissingException extends RuntimeException {
 
+  private final List<String> missed;
+
+  public MandatoryHeaderMissingException(List<String> missed) {
+    super("Mandatory header(s) missed");
+    this.missed = List.copyOf(Objects.requireNonNullElse(missed, List.of()));
+  }
+
+  @Override
+  public String getMessage() {
+    return super.getMessage() + ": " + missed;
+  }
 }

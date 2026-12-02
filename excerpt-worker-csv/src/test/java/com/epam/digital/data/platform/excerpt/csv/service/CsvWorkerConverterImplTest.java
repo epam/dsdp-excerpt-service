@@ -21,15 +21,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.csv.CsvMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.csv.CsvMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class CsvWorkerConverterImplTest {
 
-  private final CsvWorkerConverterImpl converter = new CsvWorkerConverterImpl(new ObjectMapper(), new CsvMapper());
+  private final CsvWorkerConverterImpl converter = new CsvWorkerConverterImpl(JsonMapper.builder().build(), CsvMapper.builder().build());
 
   @Test
   void happyPath() {

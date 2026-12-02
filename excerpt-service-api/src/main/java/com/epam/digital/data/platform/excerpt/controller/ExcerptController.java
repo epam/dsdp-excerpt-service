@@ -129,7 +129,7 @@ public class ExcerptController {
                   schema = @Schema(implementation = DetailedErrorResponse.class))
           ),
       })
-  @AuditableController(action = "GENERATE EXCERPT CALL")
+  @AuditableController(action = "API_EXCERPT_GENERATE")
   @PostMapping
   public ResponseEntity<ExcerptEntityId> generate(
       @Valid @RequestBody ExcerptEventDto excerptEventDto,
@@ -185,13 +185,12 @@ public class ExcerptController {
           )
       }
   )
-  @AuditableController(action = "RETRIEVE EXCERPT CALL")
+  @AuditableController(action = "API_EXCERPT_RETRIEVE")
   @GetMapping("/{id}")
-  public ResponseEntity<Resource> retrieve(
-      @PathVariable("id") UUID id, @HttpSecurityContext SecurityContext securityContext) {
+  public ResponseEntity<Resource> retrieve(@PathVariable("id") UUID id) {
     log.info("Excerpt retrieval called");
 
-    var excerpt = excerptRetrievingService.getExcerpt(id, securityContext);
+    var excerpt = excerptRetrievingService.getExcerpt(id);
 
     return ResponseEntity.ok()
         .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -260,6 +259,7 @@ public class ExcerptController {
           )
       }
   )
+  @AuditableController(action = "API_EXCERPT_STATUS")
   @GetMapping("/{id}/status")
   public ResponseEntity<StatusDto> status(@PathVariable("id") UUID id) {
     log.info("Excerpt status retrieval called");

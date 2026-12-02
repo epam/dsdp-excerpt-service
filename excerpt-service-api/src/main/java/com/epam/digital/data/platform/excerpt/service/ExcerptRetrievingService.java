@@ -20,11 +20,10 @@ import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepos
 import com.epam.digital.data.platform.excerpt.exception.ExcerptNotFoundException;
 import com.epam.digital.data.platform.excerpt.exception.InvalidKeycloakIdException;
 import com.epam.digital.data.platform.excerpt.model.CephObjectWrapper;
-import com.epam.digital.data.platform.excerpt.model.SecurityContext;
-import com.epam.digital.data.platform.excerpt.util.JwtHelper;
 import com.epam.digital.data.platform.excerpt.dao.ExcerptRecord;
 import com.epam.digital.data.platform.integration.ceph.model.CephObject;
 import com.epam.digital.data.platform.integration.ceph.service.CephService;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,29 +37,29 @@ public class ExcerptRetrievingService {
   private final Logger log = LoggerFactory.getLogger(ExcerptRetrievingService.class);
 
   private final ExcerptRecordRepository excerptRecordRepository;
-  private final JwtHelper jwtHelper;
+  private final JwtSecurityContextUtils jwtSecurityContextUtils;
 
   private final CephService excerptCephService;
   private final String bucket;
 
   public ExcerptRetrievingService(
       ExcerptRecordRepository excerptRecordRepository,
-      JwtHelper jwtHelper,
+      JwtSecurityContextUtils jwtSecurityContextUtils,
       CephService excerptCephService,
       @Value("${file-excerpt-ceph.bucket}") String bucket) {
     this.excerptRecordRepository = excerptRecordRepository;
-    this.jwtHelper = jwtHelper;
+    this.jwtSecurityContextUtils = jwtSecurityContextUtils;
     this.excerptCephService = excerptCephService;
     this.bucket = bucket;
   }
 
-  public CephObjectWrapper getExcerpt(UUID id, SecurityContext context) {
+  public CephObjectWrapper getExcerpt(UUID id) {
     var excerpt = excerptRecordRepository.findById(id)
             .orElseThrow(() -> new ExcerptNotFoundException("Record not found in DB: " + id));
 
-    validateKeycloakId(excerpt, context);
+    validateKeycloakId(excerpt);
 
-    log.info("Searching Excerpt in Ceph");
+    log.debug("Searching Excerpt in Ceph");
     if (excerpt.getExcerptKey() == null) {
       log.error("Could not find excerpt with null Ceph key");
       throw new ExcerptNotFoundException("Could not find excerpt with null Ceph key");
@@ -72,8 +71,9 @@ public class ExcerptRetrievingService {
     return new CephObjectWrapper(cephObject, excerpt.getExcerptType());
   }
 
-  private void validateKeycloakId(ExcerptRecord excerpt, SecurityContext context) {
-    var requestKeycloakId = jwtHelper.getKeycloakId(context.getAccessToken());
+  private void validateKeycloakId(ExcerptRecord excerpt) {
+    var requestKeycloakId = jwtSecurityContextUtils.getKeycloakUserId()
+        .orElseThrow(() -> new InvalidKeycloakIdException("KeycloakId is not present in security context"));
 
     if (!excerpt.getKeycloakId().equals(requestKeycloakId)) {
       throw new InvalidKeycloakIdException("KeycloakId does not match one stored in database");

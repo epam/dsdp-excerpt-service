@@ -17,8 +17,14 @@ spec:
       to:
         - operation:
             notPaths:
+              {{- if eq .Values.global.deploymentMode "development" }}
               - /actuator*
               - /openapi
               - /swagger-ui/*
-              - /v3*
+              - /v3/api-docs*
+              {{- else }}
+              - /actuator/health/liveness
+              - /actuator/health/readiness
+              - /actuator/prometheus
+              {{- end }}
   action: DENY

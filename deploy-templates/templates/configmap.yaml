@@ -7,15 +7,39 @@ metadata:
     {{- include "excerpt-service-api.labels" . | nindent 4 }}
 data:
   config.yaml: |-
-    {{- if eq .Values.s3.transportProtocol "https" }}
     spring:
+      cloud:
+        openfeign: {{- toYaml .Values.config.spring.cloud.openfeign | nindent 10 }}
+    {{- if or (.Values.s3.certificateAuthority.private) (and .Values.config.rabbitmq.enabled .Values.config.rabbitmq.ssl.enabled) }}
       ssl:
         bundle:
           pem:
+            {{- if .Values.s3.certificateAuthority.private }}
             aws-ceph:
               truststore:
                 certificate: ${AWS_CA_BUNDLE:}
-    {{- end }}
+            {{- end }}
+            {{- if and .Values.config.rabbitmq.enabled .Values.config.rabbitmq.ssl.enabled }}
+            rabbitmq:
+              keystore:
+                certificate: ${RABBITMQ_CERT}
+                private-key: ${RABBITMQ_KEY}
+              truststore:
+                certificate: ${RABBITMQ_CA_CERT}
+            {{- end }}
+      {{- end }}
+      {{- if .Values.config.rabbitmq.enabled }}
+      rabbitmq:
+        addresses: ${RABBITMQ_ADDRESS}
+        username: ${RABBITMQ_USERNAME}
+        password: ${RABBITMQ_PASSWORD}
+        virtual-host: {{ .Values.config.rabbitmq.virtualHost }}
+        {{- if .Values.config.rabbitmq.ssl.enabled }}
+        ssl:
+          enabled: true
+          bundle: rabbitmq
+        {{- end }}
+      {{- end }}
 
     server: {{- toYaml .Values.config.server | nindent 6 }}
 
@@ -23,13 +47,20 @@ data:
       logging:
         aspect:
           enabled: {{ .Values.config.logging.aspect.enabled }}
+      security:
+        bpms-system-user-client-id: {{ .Values.keycloak.bpmsSystemUser.clientId }}
 
     {{- if eq .Values.global.deploymentMode "development" }}
     management:
       endpoints:
         web:
           exposure:
-            include: '*'
+            include: "*"
+      endpoint:
+        health:
+          show-details: always
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: 1.0
@@ -39,17 +70,27 @@ data:
         web:
           exposure:
             include: 'health, prometheus'
+      endpoint:
+        health:
+          show-details: when-authorized
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: {{ .Values.config.tracing.samplingProbability }}
     {{- end }}
-      otlp:
+    {{- if .Values.jaegerTracing.enabled }}
+      opentelemetry:
+        enabled: true
         tracing:
-          endpoint: {{ .Values.otelExporter.endpoint }}
+          export:
+            otlp:
+              endpoint: {{ .Values.otelExporter.endpoint }}
+    {{- end }}
 
     data-platform:
       datasource:
-        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "excerpt-service-api.name" . }}${DB_URL_PROPERTIES}
+        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "excerpt-service-api.name" . }}${DB_URL_PROPERTIES:}
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
         connection-timeout: {{ .Values.config.datasource.connectionTimeout }}
@@ -58,6 +99,8 @@ data:
       kafka:
         enabled: true
         bootstrap: ${KAFKA_BOOTSTRAP_SERVERS}
+        consumer:
+          concurrency: {{ .Values.kafka.consumer.concurrency | default 1 }}
         topic-properties:
           creation:
             num-partitions: {{ .Values.kafka.numPartitions }}
@@ -73,7 +116,8 @@ data:
           pdf: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt
           docx: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt-docx
           csv: {{ .Values.clusterName }}-{{ .Release.Namespace }}-generate-excerpt-csv
-
+      signature:
+        enabled: {{ .Values.config.digitalSignature.enabled }}
 
     excerpt-signature-ceph:
       http-endpoint: ${S3_HOST}
@@ -87,6 +131,13 @@ data:
           protocol: ${S3_TRANSPORT_PROTOCOL}
         options:
           pathStyleAccess: true
+      {{- if eq .Values.config.digitalSignature.provider "dso" }}
+      excerptSignatureBucket:
+        httpEndpoint: ${S3_HOST}
+        name: ${EXCERPT_SIGNATURE_CEPH_BUCKET_NAME}
+        access-key: ${EXCERPT_SIGNATURE_CEPH_ACCESS_KEY}
+        secret-key: ${EXCERPT_SIGNATURE_CEPH_SECRET_KEY}
+      {{- end }}
       excerptTemplatesBucket:
         httpEndpoint: ${S3_HOST}
         name: ${EXCERPT_TEMPLATES_CEPH_BUCKET_NAME}
@@ -102,8 +153,11 @@ data:
     digital-document-service:
       url: {{ .Values.config.digitalDocumentService.url }}
 
-    dso:
-      url: {{ .Values.config.dso.url }}
+    digital-signature-service:
+      url: {{ (index .Values.config "digital-signature-service").url }}
+
+    digital-signature:
+      provider: {{ .Values.config.digitalSignature.provider }}
 
     audit:
       kafka:
@@ -130,6 +184,16 @@ data:
       externalContext:
         service:
           base-url: {{ .Values.config.storage.externalContext.service.baseUrl }}
+      {{- if eq .Values.config.digitalSignature.provider "dso" }}
+      datafactory-excerpt-signature-storage:
+        type: ceph
+        backend:
+          ceph:
+            http-endpoint: ${S3_HOST}
+            access-key: ${EXCERPT_SIGNATURE_CEPH_ACCESS_KEY}
+            secret-key: ${EXCERPT_SIGNATURE_CEPH_SECRET_KEY}
+            bucket: ${EXCERPT_SIGNATURE_CEPH_BUCKET_NAME}
+      {{- end }}
 
     locale:
       language: {{ .Values.global.language | default "en" }}
@@ -153,10 +217,36 @@ data:
         client-id: {{ .Values.keycloak.externalTaskUser.clientId }}
         client-secret: ${KEYCLOAK_SYSTEM_USER_CLIENT_SECRET}
 
-    concurrency-config:
-      core-pool-size: 5
-      max-pool-size: 10
-      queue-capacity: 25
-      thread-name-prefix: "task-exec-"
-      allow-core-thread-timeout: false
-      keep-alive-seconds: 60
+    concurrency-config: {{- toYaml .Values.config.concurrencyConfig | nindent 6 }}
+
+    {{- if .Values.logLevel }}
+    logging:
+      level:
+        root: {{ .Values.logLevel | lower }}
+        com.openhtmltopdf: {{ .Values.logLevel | lower }}
+        org.camunda.bpm.spring.boot: {{ .Values.logLevel | lower }}
+    {{- end }}
+
+    {{- if .Values.config.rabbitmq.enabled }}
+    external-task:
+      rabbitmq:
+        enabled: true
+        concurrent-consumers: {{ .Values.config.rabbitmq.concurrentConsumers }}
+        max-concurrent-consumers: {{ .Values.config.rabbitmq.maxConcurrentConsumers }}
+        prefetch-count: {{ .Values.config.rabbitmq.prefetchCount }}
+        retry-max-attempts: {{ .Values.config.rabbitmq.retryMaxAttempts }}
+        retry-initial-interval-ms: {{ .Values.config.rabbitmq.retryInitialIntervalMs }}
+        retry-multiplier: {{ .Values.config.rabbitmq.retryMultiplier }}
+        retry-max-interval-ms: {{ .Values.config.rabbitmq.retryMaxIntervalMs }}
+        exchange-name: {{ .Values.config.rabbitmq.exchangeName }}
+        consecutive-active-trigger: {{ .Values.config.rabbitmq.consecutiveActiveTrigger }}
+        start-consumer-min-interval-ms: {{ .Values.config.rabbitmq.startConsumerMinIntervalMs }}
+        stop-consumer-min-interval-ms: {{ .Values.config.rabbitmq.stopConsumerMinIntervalMs }}
+        consecutive-idle-trigger: {{ .Values.config.rabbitmq.consecutiveIdleTrigger }}
+    {{- end }}
+
+    springdoc:
+      api-docs:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}
+      swagger-ui:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}

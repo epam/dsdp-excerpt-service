@@ -9,6 +9,8 @@ spring:
       spec: maximumSize=2000,expireAfterWrite=60m,recordStats
 
 data-platform:
+  signature:
+    enabled: false
   kafka:
     bootstrap: localhost:9092
     consumer:
@@ -30,7 +32,8 @@ audit:
   kafka:
     bootstrap: localhost:9092
     topic: audit-events
-    schema-registry-url: http://localhost:8081
+    schema-registry: 
+      url: http://localhost:8081
     ssl:
       enabled: false
 
@@ -44,7 +47,7 @@ excerpt-templates-ceph:
   access-key: access-key
   secret-key: secret-key
   bucket: bucket
-dso:
+digital-signature-service:
   url: http://digital-signature-ops:8080
 
 digital-document-service:
@@ -72,3 +75,5 @@ camunda:
     client:
       base-url: https://localhost:10201/api
       disable-auto-fetching: true
+
+CSRF_SECRET: test-csrf-secret-for-integration-tests

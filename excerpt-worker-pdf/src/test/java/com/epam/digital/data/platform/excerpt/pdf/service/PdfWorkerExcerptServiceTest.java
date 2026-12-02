@@ -20,7 +20,7 @@ import com.epam.digital.data.platform.dgtldcmnt.client.DigitalDocumentServiceV1A
 import com.epam.digital.data.platform.dgtldcmnt.dto.DownloadDigitalDocumentDto;
 import com.epam.digital.data.platform.dgtldcmnt.multipart.ByteArrayMultipartFile;
 import com.epam.digital.data.platform.dso.api.dto.SignFileResponseDto;
-import com.epam.digital.data.platform.dso.client.DigitalSignatureFileRestClient;
+import com.epam.digital.data.platform.dso.client.DigitalSignatureFileClient;
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.epam.digital.data.platform.excerpt.core.model.ExcerptWorkerEventDto;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepository;
@@ -43,11 +43,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.testcontainers.shaded.org.apache.commons.lang3.RandomUtils;
 
 import java.io.ByteArrayInputStream;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,11 +69,12 @@ import static org.mockito.Mockito.when;
 class PdfWorkerExcerptServiceTest {
 
   private static final String BUCKET = "bucket";
+  private static final String CSRF_SECRET = "csrf-secret";
   private static final UUID EXCERPT_ID = UUID.randomUUID();
   private static final String TEMPLATE_NAME = "excerptName";
   private static final Map<String, Object> EXCERPT_DATA = Map.of("field", "data");
-  private static final byte[] RENDERED_PDF_BYTES = RandomUtils.nextBytes(3);
-  private static final byte[] SIGNED_OBJ_BYTES = RandomUtils.nextBytes(4);
+  private static final byte[] RENDERED_PDF_BYTES = {1, 2, 3};
+  private static final byte[] SIGNED_OBJ_BYTES = {1, 2, 3, 4};
 
   private static final String SYSTEM_USER_TOKEN = "systemUserToken";
 
@@ -92,7 +91,7 @@ class PdfWorkerExcerptServiceTest {
   @Mock
   CephService datafactoryCephService;
   @Mock
-  DigitalSignatureFileRestClient digitalSignatureFileRestClient;
+  DigitalSignatureFileClient digitalSignatureFileClient;
   @Mock
   DigitalDocumentServiceV1AlphaRestClient digitalDocumentServiceV1AlphaRestClient;
   @Mock
@@ -100,7 +99,7 @@ class PdfWorkerExcerptServiceTest {
   @Captor
   ArgumentCaptor<ExcerptRecord> excerptRecordCaptor;
   @Captor
-  ArgumentCaptor<HttpHeaders> httpHeadersArgumentCaptor;
+  ArgumentCaptor<Map<String, String>> httpHeadersArgumentCaptor;
 
   @BeforeEach
   void init() {
@@ -111,10 +110,12 @@ class PdfWorkerExcerptServiceTest {
             pdfWorkerHtmlRenderer,
             pdfRenderer,
             datafactoryCephService,
-            digitalSignatureFileRestClient,
+            Optional.of(digitalSignatureFileClient),
             digitalDocumentServiceV1AlphaRestClient,
             idmService,
-            BUCKET);
+            true,
+            BUCKET,
+            CSRF_SECRET);
   }
 
   @Test
@@ -141,6 +142,36 @@ class PdfWorkerExcerptServiceTest {
   }
 
   @Test
+  void saveOnGenerationWithSignature() {
+    // given
+    var mockExcerptRecord = new ExcerptRecord();
+    when(recordRepository.findById(EXCERPT_ID)).thenReturn(Optional.of(mockExcerptRecord));
+
+    when(templateRepository.findFirstByTemplateName(TEMPLATE_NAME))
+        .thenReturn(Optional.of(mockExcerptTemplate()));
+    when(digitalSignatureFileClient.sign(any(), any()))
+        .thenReturn(new SignFileResponseDto(true));
+    when(datafactoryCephService.get(eq(BUCKET), anyString()))
+        .thenReturn(Optional.of(CephObject.builder()
+            .content(new ByteArrayInputStream(SIGNED_OBJ_BYTES))
+            .metadata(CephObjectMetadata.builder().build())
+            .build()));
+
+    when(pdfRenderer.render(any())).thenReturn(RENDERED_PDF_BYTES);
+
+    // when
+    pdfWorkerExcerptService.generateExcerpt(mockEventDto(true));
+
+    // then
+    assertThat(mockExcerptRecord.getStatus()).isEqualTo(COMPLETED);
+    assertThat(mockExcerptRecord.getStatusDetails()).isNull();
+    assertThat(UUID.fromString(mockExcerptRecord.getExcerptKey())).isNotNull();
+    assertThat(mockExcerptRecord.getChecksum())
+        .isEqualTo(DigestUtils.sha256Hex(SIGNED_OBJ_BYTES));
+    assertThat(mockExcerptRecord.getUpdatedAt()).isNotNull();
+  }
+
+  @Test
   void saveOnGenerationWithDisabledDigSignProcessing() {
     pdfWorkerExcerptService =
         new PdfWorkerExcerptService(
@@ -149,10 +180,12 @@ class PdfWorkerExcerptServiceTest {
             pdfWorkerHtmlRenderer,
             pdfRenderer,
             datafactoryCephService,
-            digitalSignatureFileRestClient,
+            Optional.of(digitalSignatureFileClient),
             digitalDocumentServiceV1AlphaRestClient,
             idmService,
-            BUCKET);
+            false,
+            BUCKET,
+            CSRF_SECRET);
     // given
     var mockExcerptRecord = new ExcerptRecord();
     when(recordRepository.findById(EXCERPT_ID)).thenReturn(Optional.of(mockExcerptRecord));
@@ -166,7 +199,7 @@ class PdfWorkerExcerptServiceTest {
     pdfWorkerExcerptService.generateExcerpt(mockEventDto(true));
 
     // then
-    verify(digitalSignatureFileRestClient, never()).sign(any());
+    verify(digitalSignatureFileClient, never()).sign(any(), any());
     verify(datafactoryCephService, never()).get(any(), any());
   }
 
@@ -184,7 +217,7 @@ class PdfWorkerExcerptServiceTest {
     // when
     pdfWorkerExcerptService.generateExcerpt(mockEventDto(false));
 
-    var actualContentCapture = ArgumentCaptor.forClass(ByteArrayInputStream.class);
+    var actualContentCapture = ArgumentCaptor.forClass(byte[].class);
     // then
     verify(datafactoryCephService)
         .put(
@@ -193,7 +226,7 @@ class PdfWorkerExcerptServiceTest {
             eq(EXCERPT_CONTENT_TYPE),
             eq(Collections.emptyMap()),
             actualContentCapture.capture());
-    assertThat(actualContentCapture.getValue().readAllBytes()).isEqualTo(RENDERED_PDF_BYTES);
+    assertThat(actualContentCapture.getValue()).isEqualTo(RENDERED_PDF_BYTES);
     verify(pdfWorkerHtmlRenderer).render(any(), any());
     verify(pdfRenderer).render(any());
     verify(recordRepository).save(any());
@@ -261,6 +294,54 @@ class PdfWorkerExcerptServiceTest {
   }
 
   @Test
+  void writeErrorToDatabaseIfExcerptSigningFailure() {
+    // given
+    var mockExcerptRecord = new ExcerptRecord();
+    when(recordRepository.findById(EXCERPT_ID)).thenReturn(Optional.of(mockExcerptRecord));
+    when(templateRepository.findFirstByTemplateName(TEMPLATE_NAME))
+        .thenReturn(Optional.of(mockExcerptTemplate()));
+    when(pdfRenderer.render(any())).thenReturn(RENDERED_PDF_BYTES);
+
+    when(digitalSignatureFileClient.sign(any(), any()))
+        .thenReturn(new SignFileResponseDto(false));
+
+    // when
+    pdfWorkerExcerptService.generateExcerpt(mockEventDto(true));
+
+    // then
+    verify(recordRepository).save(excerptRecordCaptor.capture());
+    var res = excerptRecordCaptor.getValue();
+    assertThat(res.getStatus()).isEqualTo(FAILED);
+    assertThat(res.getStatusDetails()).startsWith("Excerpt signing failed");
+    assertThat(mockExcerptRecord.getUpdatedAt()).isNotNull();
+  }
+
+  @Test
+  void writeErrorToDatabaseIfSignedContentNotFoundInCeph() {
+    // given
+    var mockExcerptRecord = new ExcerptRecord();
+    when(recordRepository.findById(EXCERPT_ID)).thenReturn(Optional.of(mockExcerptRecord));
+    when(templateRepository.findFirstByTemplateName(TEMPLATE_NAME))
+        .thenReturn(Optional.of(mockExcerptTemplate()));
+    when(pdfRenderer.render(any())).thenReturn(RENDERED_PDF_BYTES);
+    when(digitalSignatureFileClient.sign(any(), any()))
+        .thenReturn(new SignFileResponseDto(true));
+
+    when(datafactoryCephService.get(eq(BUCKET), anyString()))
+        .thenReturn(Optional.empty());
+
+    // when
+    pdfWorkerExcerptService.generateExcerpt(mockEventDto(true));
+
+    // then
+    verify(recordRepository).save(excerptRecordCaptor.capture());
+    var res = excerptRecordCaptor.getValue();
+    assertThat(res.getStatus()).isEqualTo(FAILED);
+    assertThat(res.getStatusDetails()).startsWith("Signed excerpt was not found in ceph");
+    assertThat(mockExcerptRecord.getUpdatedAt()).isNotNull();
+  }
+
+  @Test
   @DisplayName("Should generate pdf and send it to digital-document-service with system user token")
   void shouldGenerateDigitalDocumentServiceWithSystemUserToken() {
     // given
@@ -277,11 +358,11 @@ class PdfWorkerExcerptServiceTest {
         .bytes(RENDERED_PDF_BYTES)
         .originalFilename(GENERATED_PDF_FILE_NAME)
         .build();
-    when(digitalDocumentServiceV1AlphaRestClient.upload(refEq(expectedMultipartFile), eq(GENERATED_PDF_FILE_NAME), any()))
+    when(digitalDocumentServiceV1AlphaRestClient.upload(refEq(expectedMultipartFile), eq(GENERATED_PDF_FILE_NAME), any(), anyString()))
         .thenReturn(downloadDigDocDto);
 
     // when
-    var result = pdfWorkerExcerptService.generateFile(mockEventDto(false));
+    var result = pdfWorkerExcerptService.generateFile(mockEventDto(false), "rootApplicationId");
 
     // then
     assertThat(result).isEqualTo(expectedDocumentId);
@@ -290,15 +371,15 @@ class PdfWorkerExcerptServiceTest {
     verify(pdfRenderer).render(any());
     verify(idmService).getClientAccessToken();
     verify(digitalDocumentServiceV1AlphaRestClient)
-        .upload(refEq(expectedMultipartFile), eq(GENERATED_PDF_FILE_NAME), httpHeadersArgumentCaptor.capture());
+        .upload(refEq(expectedMultipartFile), eq(GENERATED_PDF_FILE_NAME), httpHeadersArgumentCaptor.capture(), eq("rootApplicationId"));
 
     var resultHeaders = httpHeadersArgumentCaptor.getValue();
     assertThat(resultHeaders).hasSize(3)
-        .containsEntry(Header.X_ACCESS_TOKEN.getHeaderName(), List.of(SYSTEM_USER_TOKEN))
+        .containsEntry(Header.X_ACCESS_TOKEN.getHeaderName(), SYSTEM_USER_TOKEN)
         .containsKeys(Header.X_XSRF_TOKEN.getHeaderName(), HttpHeaders.COOKIE);
 
-    var resultCookie = resultHeaders.get(HttpHeaders.COOKIE).get(0);
-    var resultXsrfToken = resultHeaders.get(Header.X_XSRF_TOKEN.getHeaderName()).get(0);
+    var resultCookie = resultHeaders.get(HttpHeaders.COOKIE);
+    var resultXsrfToken = resultHeaders.get(Header.X_XSRF_TOKEN.getHeaderName());
 
     assertThat(resultCookie).isEqualTo("XSRF-TOKEN=" + resultXsrfToken);
   }

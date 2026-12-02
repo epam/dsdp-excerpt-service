@@ -1,18 +1,45 @@
 clusterName: ""
+
+certificate:
+  rabbitmq:
+    enabled: false
+  kafka:
+    enabled: false
+  postgres:
+    enabled: false
+  issuerName: ""
+
+logLevel: info
 image:
   pullPolicy: Always
   pullSecrets:
     - regcred
   repository: excerpt-service-api
   tag: latest
+  digest: ""
 
 global:
   deploymentMode: null
   deploymentStrategy: Recreate
   imageRegistry:
   imagePullSecrets: []
+  drdp:
+    enabled: false
 
 config:
+  spring:
+    cloud:
+      openfeign:
+        client:
+          config:
+            default:
+              connectTimeout: 5000
+              readTimeout: 30000
+        httpclient:
+          hc5:
+            enabled: true
+          maxConnections: 200
+          maxConnectionsPerRoute: 50
   logging:
     aspect:
       enabled: false
@@ -21,8 +48,11 @@ config:
   datasource:
     connectionTimeout: 30000
     maxPoolSize: 10
-  dso:
+  digital-signature-service:
     url: http://digital-signature-ops:8080
+  digitalSignature:
+    enabled: false
+    provider: nop
 
   digitalDocumentService:
     url: http://digital-document-service:8080
@@ -39,7 +69,15 @@ config:
     maxTasks: 10
     dateFormat: "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
     disableBackoffStrategy: true
-    disableAutoFetching: false
+    disableAutoFetching: true
+
+  concurrencyConfig:
+    core-pool-size: 5
+    max-pool-size: 10
+    queue-capacity: 25
+    thread-name-prefix: "task-exec-"
+    allow-core-thread-timeout: false
+    keep-alive-seconds: 60
 
   storage:
     applicationContext:
@@ -49,6 +87,25 @@ config:
         baseUrl: http://application-external-context:8080/v1alpha/applications
   tracing:
     samplingProbability: 0.1
+
+  rabbitmq:
+    enabled: false
+    secretName: ""  # [REQUIRED when enabled] K8s Secret with keys: address, port, username, password (+ cacert, cert, key when ssl.enabled)
+    virtualHost: "/"
+    ssl:
+      enabled: false
+    exchangeName: ""
+    concurrentConsumers: 1
+    maxConcurrentConsumers: 5
+    prefetchCount: 1
+    retryMaxAttempts: 3
+    retryInitialIntervalMs: 1000
+    retryMultiplier: 2.0
+    retryMaxIntervalMs: 30000
+    consecutiveActiveTrigger: 10
+    startConsumerMinIntervalMs: 10000
+    stopConsumerMinIntervalMs: 60000
+    consecutiveIdleTrigger: 10
 
 container:
   extraEnvVars: ""
@@ -86,13 +143,26 @@ container:
 
 extraInitContainers: ""
 
-extraTrafficExcludeOutboundPorts: "6379,9093,26379,26380,6380,5432,9092,9000"
+extraTrafficExcludeOutboundPorts: ""
+
+podSecurityContext:
+  fsGroup: 1000
+  runAsGroup: 1000
+  runAsUser: 1000
+  runAsNonRoot: true
 
 postgres:
   database: "excerpt"
   databaseOverride: ""  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
   integrationSecretName: "postgresql-connection-details"
   appSecretName: "postgresql-app-secrets"
+  ssl:
+    enabled: false
+    mountPath: /etc/x509/pg
+    defaultMode: 0440
+    caFile: cacert
+    certFile: cert
+    keyFile: key_der
   # optianoal parameters if secret does not include connection parameters
   host: ""
   port: ""
@@ -108,6 +178,8 @@ kafka:
   numPartitions: 15
   replicationFactor: 1
   sslCertType: PEM
+  consumer:
+    concurrency: 1
 
 keycloak:
   certificatesEndpoint: /protocol/openid-connect/certs
@@ -115,15 +187,21 @@ keycloak:
   realms:
     admin: admin
     mygov-biz: mygov-biz-portal
+    officerPortal: officer-portal
   externalTaskUser:
     clientId: external-task-user
     secretName: keycloak-client-external-task-user-realm-admin-secret
+  bpmsSystemUser:
+    clientId: system-user
 
 s3:
-  host: ""  # MinIO host in format [address]:[port]/[address]
-  transportProtocol: "http"  # http/https - Java configuration wait for http/https
-  certSecretName: ""
-  certSecretKey: ""
+  url: ""
+  certificateAuthority:
+    private: false
+    secret:
+      name: ""
+      key: ""
+      mountPath: /etc/x509/s3
   buckets:
     excerptTemplatesBucket:
       nameOverride: ""
@@ -148,49 +226,22 @@ istio:
 
 nodeSelector: {}
 
-podSecurityContext: {}
-
 replicas: ""
 
 schedulerName: ""
 
 dnsPolicy: ""
 
-dbchecker:
+networkPolicy:
   enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-kafkachecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-auditchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kong
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bpms
+  extraIngressFrom: []
 
 service:
   port: 8080
@@ -202,8 +253,16 @@ serviceMonitor:
   enabled: false
   interval: 15s
   scrapePath: /actuator/prometheus
+  kiali:
+    enabled: false
+    interval: 15s
+    scrapePath: /stats/prometheus
+    port: 15090
 
 terminationGracePeriodSeconds: 30
 
 otelExporter:
   endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+jaegerTracing:
+  enabled: false

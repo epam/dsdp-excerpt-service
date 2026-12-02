@@ -27,7 +27,6 @@ public class OpenApiConfig {
   @Bean
   public OpenAPI openAPI() {
     return new OpenAPI()
-            .openapi("3.0.3")
             .info(new Info().title("Excerpts management service")
                     .description("This document describes REST API of 'Excerpts management service'")
                     .version("1.0"));

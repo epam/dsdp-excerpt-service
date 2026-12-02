@@ -17,7 +17,6 @@
 package com.epam.digital.data.platform.excerpt.exception;
 
 import static com.epam.digital.data.platform.excerpt.core.util.Header.TRACE_ID;
-import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
@@ -29,11 +28,9 @@ import com.epam.digital.data.platform.excerpt.model.FieldsValidationErrorDetails
 import com.epam.digital.data.platform.excerpt.model.StatusDto;
 import com.epam.digital.data.platform.integration.ceph.exception.CephCommunicationException;
 import com.epam.digital.data.platform.integration.ceph.exception.MisconfigurationException;
-import com.fasterxml.jackson.databind.JsonMappingException.Reference;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
-import java.time.format.DateTimeParseException;
-import java.util.List;
+import jakarta.annotation.Nonnull;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -61,13 +58,13 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
   private static final String INTERNAL_CONTRACT_VIOLATION = "INTERNAL_CONTRACT_VIOLATION";
   private static final String SIGNATURE_VIOLATION = "SIGNATURE_VIOLATION";
   private static final String INVALID_HEADER_VALUE = "INVALID_HEADER_VALUE";
-  private static final String HEADERS_ARE_MISSING = "HEADERS_ARE_MISSING";
   private static final String INVALID_KEYCLOAK_ID = "INVALID_KEYCLOAK_ID";
   private static final String RUNTIME_ERROR = "RUNTIME_ERROR";
   private static final String FORBIDDEN_OPERATION = "FORBIDDEN_OPERATION";
   private static final String CLIENT_ERROR = "CLIENT_ERROR";
   private static final String VALIDATION_ERROR = "VALIDATION_ERROR";
   private static final String METHOD_ARGUMENT_TYPE_MISMATCH = "METHOD_ARGUMENT_TYPE_MISMATCH";
+  private static final String HEADERS_ARE_MISSING = "HEADERS_ARE_MISSING";
   private static final String AUTHENTICATION_FAILED = "AUTHENTICATION_FAILED";
   private static final String SIGNING_NOT_ALLOWED = "SIGNING_NOT_ALLOWED";
 
@@ -138,6 +135,15 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
   }
 
   @AuditableException
+  @ExceptionHandler(MandatoryHeaderMissingException.class)
+  public ResponseEntity<DetailedErrorResponse<Void>> handleMandatoryHeaderMissingException(
+      Exception exception) {
+    log.error("Mandatory header(s) missed", exception);
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        .body(newDetailedResponse(HEADERS_ARE_MISSING));
+  }
+
+  @AuditableException
   @ExceptionHandler(ExcerptProcessingException.class)
   public ResponseEntity<StatusDto> handleTemplateNotFoundException(
       ExcerptProcessingException exception) {
@@ -176,7 +182,7 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
   @ExceptionHandler(AuthenticationException.class)
   public ResponseEntity<DetailedErrorResponse<Void>> handleAuthenticationException(
           AuthenticationException exception) {
-    log.error("Authentication failure", exception);
+    log.warn("Authentication failure", exception);
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(newDetailedResponse(AUTHENTICATION_FAILED));
   }
@@ -185,7 +191,7 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<DetailedErrorResponse<Void>> handleAccessDeniedException(
       AccessDeniedException exception) {
-    log.error("Access denied", exception);
+    log.warn("Access denied", exception);
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .body(newDetailedResponse(FORBIDDEN_OPERATION));
   }
@@ -222,48 +228,28 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
   protected ResponseEntity<Object> handleHttpMessageNotReadable(
       HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode statusCode,
       WebRequest request) {
-
-    var parseException = handleParseException(exception);
-    if (parseException.isPresent()) {
-      log.error("Can not read some of arguments", exception);
-      var response = newDetailedResponse(CLIENT_ERROR);
-      response.setDetails(parseException.get());
-      return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-          .body(response);
-    }
-
-    log.error("Request body is not readable JSON", exception);
+    log.error("Request body is not readable", exception);
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(newDetailedResponse(CLIENT_ERROR));
   }
 
-  private Optional<DetailedErrorResponse<FieldsValidationErrorDetails>> handleParseException(
-      HttpMessageNotReadableException exception) {
-    if (exception.getCause() instanceof InvalidFormatException) {
-      var ex = (InvalidFormatException) exception.getCause();
-
-      var msg = ex.getOriginalMessage();
-      if (ex.getCause() instanceof DateTimeParseException) {
-        msg = ex.getCause().getMessage();
-      }
-
-      var value = String.valueOf(ex.getValue());
-
-      var field = ex.getPath().stream()
-          .map(Reference::getFieldName)
-          .collect(joining("."));
-
-      DetailedErrorResponse<FieldsValidationErrorDetails> invalidFieldsResponse
-          = newDetailedResponse(VALIDATION_ERROR);
-
-      var details = List.of(new FieldsValidationErrorDetails.FieldError(value, field, msg));
-      invalidFieldsResponse.setDetails(new FieldsValidationErrorDetails(details));
-
-      return Optional.of(invalidFieldsResponse);
+  @Nullable
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      @Nonnull Exception ex, @Nullable Object body, @Nonnull HttpHeaders headers,
+      @Nonnull HttpStatusCode statusCode, @Nonnull WebRequest request) {
+    ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    if (response == null) {
+      return null;
     }
 
-    return Optional.empty();
+    HttpStatus status = Optional.ofNullable(HttpStatus.resolve(statusCode.value()))
+        .orElse(HttpStatus.INTERNAL_SERVER_ERROR);
+    log.error(ex.getMessage(), ex);
+    return ResponseEntity.status(status)
+        .body(newDetailedResponse(status.name()));
   }
+
 
   private <T> DetailedErrorResponse<T> newDetailedResponse(String code) {
     var response = new DetailedErrorResponse<T>();

@@ -22,7 +22,7 @@ import io.swagger.v3.core.util.PrimitiveType;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.cache.annotation.EnableCaching;
 
 @EntityScan("com.epam.digital.data.platform.excerpt.dao")

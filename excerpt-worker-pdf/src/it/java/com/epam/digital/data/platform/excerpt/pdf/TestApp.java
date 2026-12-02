@@ -19,17 +19,15 @@ package com.epam.digital.data.platform.excerpt.pdf;
 import com.epam.digital.data.platform.starter.database.DatabaseAutoConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication(
     exclude = {
       DataSourceAutoConfiguration.class,
-      DatabaseAutoConfiguration.class,
-      KafkaAutoConfiguration.class
+      DatabaseAutoConfiguration.class
     },
     scanBasePackages = {
       "com.epam.digital.data.platform.excerpt.pdf",

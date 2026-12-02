@@ -20,11 +20,11 @@ import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepos
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptTemplateRepository;
 import com.epam.digital.data.platform.excerpt.dao.ExcerptRecord;
 import com.epam.digital.data.platform.excerpt.dao.ExcerptTemplate;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import tools.jackson.databind.json.JsonMapper;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.ComponentScan;
@@ -37,9 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
     classes = ExcerptServiceApplication.class)
 @ComponentScan
-@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY)
-@EmbeddedKafka(partitions = 1, brokerProperties = {"listeners=PLAINTEXT://localhost:9092",
-        "port=9092"}, bootstrapServersProperty = "data-platform.kafka.bootstrap")
+@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.EMBEDDED)
+@EmbeddedKafka(partitions = 1, bootstrapServersProperty = "data-platform.kafka.bootstrap")
 public abstract class BaseIT {
 
   @Autowired
@@ -49,7 +48,7 @@ public abstract class BaseIT {
   @Autowired
   protected ExcerptTemplateRepository excerptTemplateRepository;
   @Autowired
-  protected ObjectMapper objectMapper;
+  protected JsonMapper jsonMapper;
 
   @AfterEach
   void cleanUp() {

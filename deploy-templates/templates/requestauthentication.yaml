@@ -10,13 +10,20 @@ spec:
     matchLabels:
       {{- include "excerpt-service-api.selectorLabels" . | nindent 6 }}
   jwtRules:
-     - forwardOriginalToken: true
-       fromHeaders:
-         - name: X-Access-Token
-       issuer: {{ include "issuer.mygov-biz" . }}
-       jwksUri: {{ include "jwksUri.mygov-biz" . }}
-     - forwardOriginalToken: true
-       fromHeaders:
-         - name: X-Access-Token
-       issuer: {{ include "issuer.admin" . }}
-       jwksUri: {{ include "jwksUri.admin" . }}
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.mygov-biz" . }}
+      jwksUri: {{ include "jwksUri.mygov-biz" . }}
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.admin" . }}
+      jwksUri: {{ include "jwksUri.admin" . }}
+    {{- if .Values.global.drdp.enabled }}
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.officer-portal" . }}
+      jwksUri: {{ include "jwksUri.officer-portal" . }}
+    {{- end }}

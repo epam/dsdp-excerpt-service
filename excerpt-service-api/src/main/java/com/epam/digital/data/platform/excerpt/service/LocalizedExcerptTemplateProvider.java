@@ -54,11 +54,12 @@ public class LocalizedExcerptTemplateProvider {
     if (templateForEventLang.isPresent()) {
       return templateForEventLang.get();
     }
+    log.warn("Template not found for lang={}, falling back to default lang={}: excerptType={}", excerptLanguage, localeLanguage, excerptType);
     var templateForDefaultLang = getTemplateForLang(excerptType, localeLanguage);
     if (templateForDefaultLang.isPresent()) {
       return templateForDefaultLang.get();
     }
-    log.info("Searching for template {}", excerptType);
+    log.warn("Template not found for default lang={}, falling back to bare template: excerptType={}", localeLanguage, excerptType);
     return excerptTemplateRepository
         .findFirstByTemplateName(excerptType)
         .orElseThrow(
@@ -76,7 +77,7 @@ public class LocalizedExcerptTemplateProvider {
         .map(
             lang -> {
               var localizedExcerptType = String.format("%s-%s", excerptType, lang);
-              log.info("Searching for template {}", localizedExcerptType);
+              log.debug("Searching for template {}", localizedExcerptType);
               return excerptTemplateRepository.findFirstByTemplateName(localizedExcerptType);
             })
         .flatMap(Function.identity());

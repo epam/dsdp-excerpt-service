@@ -36,13 +36,14 @@ public class CsvWorkerExcerptListener {
     this.csvWorkerExcerptService = csvWorkerExcerptService;
   }
 
-  @AuditableListener(action = "EXCERPT GENERATION")
+  @AuditableListener(action = "WORKER_EXCERPT_CSV")
   @KafkaListener(
       topics = "\u0023{kafkaProperties.topics['csv']}",
       groupId = "\u0023{kafkaProperties.consumer.groupId}",
       containerFactory = "concurrentKafkaListenerContainerFactory")
   public void generate(Request<ExcerptWorkerEventDto> input) {
-    log.info("Kafka event received");
+    log.debug("Kafka event received, recordId={}",
+        input.getPayload() != null ? input.getPayload().getRecordId() : null);
     if (input.getPayload() != null) {
       log.info(
           "Generate Excerpt with template: {}, record id: {}",

@@ -26,7 +26,8 @@ public enum Header {
   X_SOURCE_SYSTEM("X-Source-System"),
   X_SOURCE_APPLICATION("X-Source-Application"),
   X_SOURCE_BUSINESS_PROCESS("X-Source-Business-Process"),
-  X_SOURCE_BUSINESS_ACTIVITY("X-Source-Business-Activity");
+  X_SOURCE_BUSINESS_ACTIVITY("X-Source-Business-Activity"),
+  X_SOURCE_ROOT_BUSINESS_PROCESS_INSTANCE_ID("X-Source-Root-Business-Process-Instance-ID");
 
   private final String headerName;
 

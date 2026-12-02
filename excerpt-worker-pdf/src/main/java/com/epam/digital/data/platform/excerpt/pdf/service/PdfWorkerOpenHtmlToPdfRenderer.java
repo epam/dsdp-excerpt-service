@@ -21,14 +21,10 @@ import static com.epam.digital.data.platform.excerpt.model.ExcerptProcessingStat
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import java.io.ByteArrayOutputStream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PdfWorkerOpenHtmlToPdfRenderer implements PdfRenderer {
-
-  private final Logger log = LoggerFactory.getLogger(PdfWorkerOpenHtmlToPdfRenderer.class);
 
   @Override
   public byte[] render(String html) {
@@ -42,8 +38,7 @@ public class PdfWorkerOpenHtmlToPdfRenderer implements PdfRenderer {
 
       return result.toByteArray();
     } catch (Exception e) {
-      log.error("Html to pdf conversion exception", e);
-      throw new ExcerptProcessingException(FAILED, "HTML to PDF conversion fails");
+      throw new ExcerptProcessingException(FAILED, "HTML to PDF conversion fails", e);
     }
   }
 }

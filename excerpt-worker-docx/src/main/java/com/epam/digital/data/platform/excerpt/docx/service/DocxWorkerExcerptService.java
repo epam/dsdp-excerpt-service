@@ -19,6 +19,7 @@ package com.epam.digital.data.platform.excerpt.docx.service;
 import com.epam.digital.data.platform.excerpt.core.exception.ExcerptProcessingException;
 import com.epam.digital.data.platform.excerpt.core.model.ExcerptWorkerEventDto;
 import com.epam.digital.data.platform.excerpt.core.repository.ExcerptRecordRepositoryFacade;
+import com.epam.digital.data.platform.excerpt.core.service.WorkerStorageService;
 import com.epam.digital.data.platform.excerpt.docx.util.ZipUtil;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -33,7 +34,7 @@ public class DocxWorkerExcerptService {
 
   private final ExcerptRecordRepositoryFacade recordFacade;
   private final DocxWorkerTemplateService docxWorkerTemplateService;
-  private final DocxWorkerStorageService docxWorkerStorageService;
+  private final WorkerStorageService workerStorageService;
   private final DocxWorkerRenderer docxWorkerRenderer;
   private final ZipUtil zipUtil;
 
@@ -41,12 +42,12 @@ public class DocxWorkerExcerptService {
   public DocxWorkerExcerptService(
       ExcerptRecordRepositoryFacade recordFacade,
       DocxWorkerTemplateService docxWorkerTemplateService,
-      DocxWorkerStorageService docxWorkerStorageService,
+      WorkerStorageService workerStorageService,
       DocxWorkerRenderer docxWorkerRenderer,
       ZipUtil zipUtil) {
     this.recordFacade = recordFacade;
     this.docxWorkerTemplateService = docxWorkerTemplateService;
-    this.docxWorkerStorageService = docxWorkerStorageService;
+    this.workerStorageService = workerStorageService;
     this.docxWorkerRenderer = docxWorkerRenderer;
     this.zipUtil = zipUtil;
   }
@@ -66,10 +67,10 @@ public class DocxWorkerExcerptService {
       log.info("Archiving files in a zip archive");
       byte[] zipFile = zipUtil.packInZip(files);
 
-      docxWorkerStorageService.storeFile(event.getRecordId(), zipFile);
+      workerStorageService.storeFile(event.getRecordId(), zipFile);
       log.info("Excerpt generated for record {}", event.getRecordId());
     } catch (ExcerptProcessingException e) {
-      log.error("Can not generate excerpt. Status: {}. Details: {}", e.getStatus(), e.getMessage());
+      log.error("Can not generate excerpt. Status: {}. Details: {}", e.getStatus(), e.getMessage(), e);
       recordFacade.updateRecord(event.getRecordId(), e);
     }
   }
